@@ -89,6 +89,14 @@ header[data-testid="stHeader"]{background:#12110F!important}
 /* ALL BLACK - kill white bottom bar / footer */
 html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stBottom"], [data-testid="stChatFloatingInputContainer"], footer, [data-testid="stFooter"], [data-testid="stDecoration"]{background:#12110F!important; background-color:#12110F!important}
 [data-testid="stBottom"] *, [data-testid="stChatFloatingInputContainer"] *{background:#12110F!important; color:#EDE8DD!important}
+
+/* TEXT INPUT READABLE - was white bg + pale cream text */
+.stTextInput input, [data-testid="stTextInput"] input, input[type="text"]{
+  background:#1E2A22!important; background-color:#1E2A22!important; color:#EDE8DD!important; -webkit-text-fill-color:#EDE8DD!important;
+  border:1px solid #C9A86A!important; border-radius:8px!important; caret-color:#EDE8DD!important;
+}
+.stTextInput input::placeholder, [data-testid="stTextInput"] input::placeholder{color:rgba(237,232,221,.75)!important; -webkit-text-fill-color:rgba(237,232,221,.75)!important; opacity:1!important}
+[data-testid="stTextInput"] > div{background:#1E2A22!important}
 </style>""", unsafe_allow_html=True)
 
 import base64 as _b64
@@ -164,14 +172,14 @@ Ask ONE gentle follow-up at the end, in character."""
     client=anthropic.Anthropic(api_key=ANTHROPIC_KEY)
     msgs=[{"role":"user" if r=="user" else "assistant","content":t} for r,t in history[-12:]]
     # model fallback
-    for m in ["claude-sonnet-4-5","claude-sonnet-4-20250514","claude-3-5-sonnet-20241022"]:
+    for m in ["claude-sonnet-4-5-20250929", "claude-sonnet-4-5", "claude-haiku-4-5-20251001", "claude-opus-4-1-20250805"]:
         try:
             resp=client.messages.create(model=m,max_tokens=600,system=system,messages=msgs)
             txt="".join([b.text for b in resp.content if getattr(b,"type","")=="text"])
             return txt, m
         except Exception as e:
             last=str(e); continue
-    return f"Error: {last}", "none"
+    return "Sorry — the chat model is unavailable right now. Please try again in a moment.", "none"
 
 # --- State ---
 if "page" not in st.session_state: st.session_state.page="home"
