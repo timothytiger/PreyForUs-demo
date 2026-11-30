@@ -97,6 +97,10 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
 }
 .stTextInput input::placeholder, [data-testid="stTextInput"] input::placeholder{color:rgba(237,232,221,.75)!important; -webkit-text-fill-color:rgba(237,232,221,.75)!important; opacity:1!important}
 [data-testid="stTextInput"] > div{background:#1E2A22!important}
+
+/* INPUT AT TOP - STICKY, never scroll to find it */
+.ask-top{position:sticky;top:0;z-index:50;background:#12110F!important;padding:14px 0 10px;border-bottom:1px solid rgba(201,168,106,.35)}
+.ask-top .stTextInput input{font-size:17px!important;padding:14px 12px!important}
 </style>""", unsafe_allow_html=True)
 
 import base64 as _b64
@@ -251,14 +255,27 @@ else:
         st.markdown(f"<div style='padding:18px 0 14px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:28px;font-weight:800;color:#EDE8DD'>Talk to {name}</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:14px;letter-spacing:.14em;color:#C9A86A;margin-top:4px'>UP TO: {st.session_state.chapter}</div></div>", unsafe_allow_html=True)
         st.caption(f"{ch['caption']} • {ch['role']} • Up to: {st.session_state.chapter}")
     st.caption("Demo — characters answer in character, up to the chapter you have read. Don't share passwords or sensitive personal info.")
+    # INPUT AT TOP - sticky, form so Enter sends, chips fill it. Chat is BELOW.
+    st.markdown('<div class="ask-top">', unsafe_allow_html=True)
+    st.markdown(f"<div style='font-family:Arial;font-weight:800;font-size:16px;padding:0 0 6px'>Ask {name} something…</div>", unsafe_allow_html=True)
+    with st.form(key=f"ask_{name}", clear_on_submit=True):
+        qcol, bcol = st.columns([4, 1])
+        with qcol:
+            prompt = st.text_input(f"Ask {name} something...", key=f"q_{name}", label_visibility="collapsed", placeholder=f"Ask {name} something...")
+        with bcol:
+            send = st.form_submit_button("Send →", use_container_width=True, type="primary")
+    # Suggestion chips - tap to send straight away
+    _chips = ["Help me prepare", "Reframe my thinking", "Explore options"]
+    _cc = st.columns(3)
+    _chip_send = None
+    for _i, _c in enumerate(_chips):
+        with _cc[_i]:
+            if st.form_submit_button(_c, key=f"chip_{name}_{_i}", use_container_width=True):
+                _chip_send = _c
+    st.markdown('</div>', unsafe_allow_html=True)
     st.caption(ch["opener"])
-    # Ask box IN the page, directly under the heading - NOT Streamlit's floating chat_input (that white bar at the bottom)
-    st.markdown(f"<div style='font-family:Arial;font-weight:800;font-size:16px;padding:12px 0 4px'>Ask {name} something…</div>", unsafe_allow_html=True)
-    qcol, bcol = st.columns([4, 1])
-    with qcol:
-        prompt = st.text_input(f"Ask {name} something...", key=f"q_{name}", label_visibility="collapsed", placeholder=f"Ask {name} something...")
-    with bcol:
-        send = st.button("Send →", key=f"send_{name}", use_container_width=True, type="primary")
+    if _chip_send:
+        prompt = _chip_send; send = True
     if send and prompt:
         hist = st.session_state.histories[name]
         hist.append(("user", prompt))
