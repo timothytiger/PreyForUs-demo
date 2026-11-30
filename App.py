@@ -264,18 +264,8 @@ else:
             prompt = st.text_input(f"Ask {name} something...", key=f"q_{name}", label_visibility="collapsed", placeholder=f"Ask {name} something...")
         with bcol:
             send = st.form_submit_button("Send →", use_container_width=True, type="primary")
-    # Suggestion chips - plain buttons OUTSIDE the form (form_submit_button outside a form crashes)
-    _chips = ["Help me prepare", "Reframe my thinking", "Explore options"]
-    _cc = st.columns(3)
-    _chip_send = None
-    for _i, _c in enumerate(_chips):
-        with _cc[_i]:
-            if st.button(_c, key=f"chip_{name}_{_i}", use_container_width=True):
-                _chip_send = _c
     st.markdown('</div>', unsafe_allow_html=True)
-    st.caption(ch["opener"])
-    if _chip_send:
-        prompt = _chip_send; send = True
+    # Chips + opener removed to make space - input is at top, newest reply directly below it
     if send and prompt:
         hist = st.session_state.histories[name]
         hist.append(("user", prompt))
@@ -284,11 +274,17 @@ else:
         hist.append(("assistant", reply))
         log_insight(name, prompt, reply, st.session_state.chapter, model)
         st.rerun()
-    # Chat UNDER the Ask box
+    # Chat UNDER the Ask box - NEWEST FIRST, so latest reply is right under the input, never off-screen
     hist=st.session_state.histories[name]
-    for role,txt in hist:
-        with st.chat_message(role, avatar="👤" if role=="user" else "💬"):
-            st.markdown(txt)
+    _pairs=[]
+    for _i in range(0, len(hist), 2):
+        _pairs.append(hist[_i:_i+2])
+    for _pair in reversed(_pairs):
+        for role,txt in _pair:
+            with st.chat_message(role, avatar="👤" if role=="user" else "💬"):
+                st.markdown(txt)
+    if hist:
+        st.caption("Newest first — latest reply is at the top, just under the Ask box.")
     if st.button("🗑️ Clear this character's chat"):
         st.session_state.histories[name]=[]; st.rerun()
     # Switcher UNDERNEATH chat - character first, chat second, switcher last
