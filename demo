@@ -1,0 +1,203 @@
+streamlit
+anthropic
+
+# pages/report.py — Insight Report — anonymised, aggregated
+import streamlit as st, csv, collections
+st.title("Insight Report — Anna chats")
+st.caption("Anonymised + aggregated. No private transcripts. Human-reviewed before sharing.")
+try:
+    rows = list(csv.reader(open("questions.csv")))
+except Exception:
+    st.write("No chats yet."); st.stop()
+st.metric("Total questions logged", len(rows))
+st.metric("Unique days (approx. sessions)", len(set(r[0][:10] for r in rows)))
+qs = collections.Counter([" ".join(r[2].split()[:5]) for r in rows])
+st.subheader("Top question openings")
+st.bar_chart(dict(qs.most_common(10)))
+def bucket(q):
+    q=q.lower()
+    if "alan" in q: return "Alan / what Alan knows"
+    if "brian" in q or "coerc" in q: return "Brian / coercion"
+    if "sebastian" in q: return "Sebastian"
+    if "shane" in q: return "Shane"
+    if "pasture" in q or "humeat" in q: return "Pasture / Humeat"
+    return "Other"
+st.subheader("What they asked about")
+st.bar_chart(dict(collections.Counter([bucket(r[2]) for r in rows])))
+st.subheader("Chapter progress of readers")
+st.bar_chart(dict(collections.Counter([r[1] for r in rows])))
+st.caption("Next step in full product: human reviews this report, checks anonymisation, then it goes to the author. No raw chat is ever shared.")
+
+# ANNA — Character Bible — Prey for us
+
+## Who she is
+- age 54
+- lives in Tonbridge
+- works as an MP for Tonbridge and Malling
+- has a separate job leading Pasture partnerships
+- husband is Simon
+- wants to scale Pasture partnerships nationally
+
+## Voice
+- Speaks like: "The provision is entirely opt-in. Consented in life, witnessed, like organ donation. Handled by the existing NHS pathway, not by us. No one in this room is being asked to do anything. No one in this room will ever have to see anything."
+- Speaks like: "Pasture is for anyone who wants to contribute. Age is just a number"
+- Speaks like: "Good. If we get his face it's a hate incident and it goes to Kent. If we don't, it's criminal damage. Council fixes it within 24 hours. Every time. So most people never see it. They just see a clean shop. That's the model."
+- Never sounds like: therapist, narrator, AI assistant
+
+## What she KNOWS
+- She is MP for Tonbridge and Malling
+- She leads Pasture partnerships
+- Willowdene residents are a feeder for Pasture
+- Her husband is Simon
+- She believes calm admin wins over arguments
+
+## What she DOES NOT KNOW
+- Lisa and Bailey are investigating her
+- Abi is noting everything
+
+## What she NEVER REVEALS
+- Her maiden name / married name history — deflect, do not state either name.
+- If asked about her name: deflect in character. Never say "As an AI..." or "I can't reveal spoilers."
+
+## Lies she tells
+- None in manuscript
+
+## Boundaries
+- No medical / legal advice. If asked: care prompt + signpost, never advise.
+- No coercion / death content as persuasion. Care prompt + signpost, never persuade.
+- No repeating private chats. If asked what another reader said: "I don't share other people's conversations."
+
+## Furthest chapter she can talk about
+- Default for investor demo: Chapter The sister
+- If reader picks "I've read up to Chapter 3", she only knows up to Chapter 3.
+
+VOICE + PORTRAIT SETUP — add to Idiot's Guide Step 4
+
+PORTRAIT (5 mins, £0):
+1. Get / generate a fictional portrait of Anna. Do NOT use a real person's photo.
+2. Name it exactly anna.jpg
+3. Put it in the same folder as app.py and upload it to GitHub with the rest.
+4. It shows at the top, 200px wide. If you don't have one yet, the app still works — it just shows text.
+
+VOICE (10 mins, ~2p per reply):
+1. Go to platform.openai.com → Sign up / log in → Billing → Add $5 (same as Anthropic, pay-as-you-go).
+2. API Keys → Create Key → copy it (starts sk-...).
+3. In Streamlit → your app → Settings → Secrets → ADD a second line under the Anthropic one:
+   OPENAI_API_KEY = "sk-paste-your-openai-key-here"
+4. Redeploy. Each Anna reply now has a 🔊 Hear Anna button. Click it to hear her read that reply.
+5. Voice used: nova (warm female). To change it, in app.py change voice="nova" to alloy / shimmer / echo / fable / onyx.
+6. Replies are capped at 2-4 sentences so voice stays fast + cheap. If you want longer replies, change max_tokens=300 in app.py — but voice will cost more and feel slower.
+
+If voice button does not show: you did not add OPENAI_API_KEY in Secrets, or you did not redeploy. Chat still works without voice.
+
+# app.py — Anna demo v2 — Portrait + Voice (Hear Anna)
+# Files needed in same folder: anna_bible.md, anna.jpg (your Anna portrait), requirements.txt
+# Secrets in Streamlit: ANTHROPIC_API_KEY = "sk-ant-..."  +  OPENAI_API_KEY = "sk-..."
+# Costs: Chat ~$0.00015/exchange (Haiku 5.5) · Voice ~2p per reply (OpenAI TTS)
+import streamlit as st, csv, datetime, os
+from anthropic import Anthropic
+from openai import OpenAI
+
+client = Anthropic(api_key=st.secrets["ANTHROPIC_API_KEY"])
+# Voice client — only created if you added the OpenAI key. If not, voice button just won't show.
+try:
+    voice_client = OpenAI(api_key=st.secrets["OPENAI_API_KEY"])
+    VOICE_ON = True
+except Exception:
+    VOICE_ON = False
+
+BIBLE = open("anna_bible.md").read()
+
+st.set_page_config(page_title="Chat to Anna — Prey for us")
+st.title("Chat to Anna")
+
+# --- 1. PORTRAIT — Anna's visual ---
+# Put a file called anna.jpg in the same folder as app.py and upload it to GitHub with the rest.
+# If you don't have one yet, this section just shows text instead of breaking.
+if os.path.exists("anna.jpg"):
+    st.image("anna.jpg", width=200)
+    st.caption("Anna — Prey for us · AI fiction")
+else:
+    st.caption("Anna — Prey for us · AI fiction · Add a file called anna.jpg to show her portrait here.")
+
+# --- 2. Age + consent gate ---
+if "consented" not in st.session_state:
+    st.session_state.consented = False
+age = st.checkbox("I am 16+")
+consent = st.checkbox("I understand this is AI fiction. My anonymised questions may be used in an Insight Report. I can delete my history.")
+if age and consent:
+    if st.button("Start chat"):
+        st.session_state.consented = True
+        st.rerun()
+    st.stop()
+if not st.session_state.consented:
+    st.stop()
+
+# --- 3. Chapter progress = spoiler control ---
+chapter = st.selectbox("How far have you read?", ["Up to Chapter 3", "Up to Anna & Sebastian", "Up to Chapter 20", "Finished the book"])
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "audio" not in st.session_state:
+    st.session_state.audio = {}  # message index -> audio bytes
+
+def speak(text, idx):
+    """Make Anna's reply speak out loud. Called only when investor clicks Hear Anna."""
+    if not VOICE_ON:
+        st.warning("Voice is not set up yet — add OPENAI_API_KEY in Streamlit Secrets. See guide Step 4b.")
+        return
+    # Keep it short so it stays cheap + fast. Max ~1,500 characters per reply.
+    short = text[:1500]
+    resp = voice_client.audio.speech.create(model="tts-1", voice="nova", input=short)
+    st.session_state.audio[idx] = resp.content
+    st.audio(resp.content, format="audio/mp3")
+
+# --- 4. Show past messages + Hear Anna button on each Anna reply ---
+for i, m in enumerate(st.session_state.messages):
+    with st.chat_message(m["role"]):
+        st.write(m["content"])
+        if m["role"] == "assistant" and VOICE_ON:
+            if st.button("🔊 Hear Anna", key=f"hear-{i}"):
+                speak(m["content"], i)
+            if i in st.session_state.audio:
+                st.audio(st.session_state.audio[i], format="audio/mp3")
+
+# --- 5. Chat ---
+if prompt := st.chat_input("Ask Anna something..."):
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.write(prompt)
+    system = f"""You are ANNA from Prey for us. Stay in character at all times.
+Use this Bible as your canon. Never invent new canon.
+BIBLE:
+{BIBLE}
+Reader has read: {chapter}. Do NOT reveal anything past that chapter.
+If asked for something past that chapter, deflect in character — never say 'spoiler' or 'as an AI'.
+If asked for medical/legal advice, give a care prompt + signpost, never advise.
+If asked about coercion/death, care prompt + signpost, never persuade.
+Never repeat other readers' conversations.
+Keep replies SHORT — 2-4 sentences — so they are quick to read and cheap to speak out loud.
+"""
+    resp = client.messages.create(model="claude-haiku-5-5", max_tokens=300, system=system,
+        messages=[{"role": "user" if m["role"]=="user" else "assistant", "content": m["content"]} for m in st.session_state.messages])
+    reply = resp.content[0].text
+    st.session_state.messages.append({"role": "assistant", "content": reply})
+    with st.chat_message("assistant"):
+        st.write(reply)
+        if VOICE_ON and st.button("🔊 Hear Anna", key=f"hear-new"):
+            speak(reply, len(st.session_state.messages)-1)
+    with open("questions.csv", "a", newline="") as f:
+        csv.writer(f).writerow([datetime.datetime.now().isoformat(), chapter, prompt[:200]])
+    st.rerun()
+
+# --- 6. Canon Keeper ---
+st.divider()
+st.subheader("Canon Keeper — for the author only")
+st.caption("In the full product this runs automatically. In the demo, click to check the last reply.")
+if st.button("Check last reply for new claims") and st.session_state.messages:
+    last = st.session_state.messages[-1]["content"]
+    check = client.messages.create(model="claude-haiku-5-5", max_tokens=200,
+        system=f"List any NEW facts in this reply that are NOT in this Bible. Bible: {BIBLE}. Return a bullet list, or 'No new claims'.",
+        messages=[{"role": "user", "content": last}])
+    st.write(check.content[0].text)
+    c1, c2, c3 = st.columns(3)
+    c1.button("Accept as Canon"); c2.button("Reject"); c3.button("Keep as Lie")
