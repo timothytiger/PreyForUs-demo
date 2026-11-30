@@ -1,0 +1,224 @@
+
+import os, json, re, datetime
+import streamlit as st
+
+st.set_page_config(page_title="Prey for Us — Talk to the characters", page_icon="💬", layout="wide")
+
+# --- THEME v3: ATMOSPHERIC / PHOTOGRAPHIC - NO clip-art, NO flat cartoon buttons ---
+# Rule: photos do the work. Type + thin lines + dark translucent overlays only.
+# No coloured pills, no fake bubbles, no illustrated mockups.
+st.markdown("""<style>
+:root{--ink:#12110F;--paper:#EDE8DD;--gold:#C9A86A;--mist:rgba(18,17,15,.72)}
+html,body,[data-testid="stAppViewContainer"]{background:#12110F;color:#EDE8DD}
+.block-container{max-width:1000px;padding:0 0 3rem 0;background:#12110F}
+h1,h2,h3{font-family:Arial, Helvetica, sans-serif!important;color:#EDE8DD!important;font-weight:800!important;letter-spacing:.02em}
+p,li,label,span{font-family:Arial, Helvetica, sans-serif;color:#EDE8DD}
+/* Photos: full-bleed, no rounded cartoon corners, thin gold rule underneath */
+img{border-radius:0!important;filter:saturate(.92) contrast(1.04) brightness(.96)}
+/* Buttons: transparent, thin gold/cream border, serif, like a film credit - NOT a coloured pill */
+.stButton>button{
+  background:transparent!important;color:#EDE8DD!important;
+  border:1px solid rgba(237,232,221,.55)!important;border-radius:0!important;
+  padding:1rem 1.1rem!important;font-family:Arial, Helvetica, sans-serif!important;font-size:1.15rem!important;
+  letter-spacing:.04em!important;text-align:left!important;box-shadow:none!important}
+.stButton>button:hover{background:rgba(237,232,221,.12)!important;border-color:var(--gold)!important;color:white!important}
+.stButton>button:active{background:rgba(201,168,106,.18)!important}
+/* Sidebar: dark, same as app */
+[data-testid="stSidebar"]{background:#171512!important;border-right:1px solid rgba(201,168,106,.35)}
+[data-testid="stSidebar"] *{color:#EDE8DD!important}
+/* Chat: no fake bubbles. Just type, with a thin gold rule between turns */
+[data-testid="stChatMessage"]{background:transparent!important;border:none!important;border-bottom:1px solid rgba(201,168,106,.25)!important;border-radius:0!important;padding:1rem 0!important}
+[data-testid="stChatMessageAvatar"]{display:none}
+/* Inputs: underline only */
+.stTextInput input, .stSelectbox>div>div{background:transparent!important;border:none!important;border-bottom:1px solid var(--gold)!important;color:#EDE8DD!important;border-radius:0!important}
+@media (max-width:640px){
+  .block-container{padding-left:0!important;padding-right:0!important}
+  h1{font-size:1.9rem!important}
+  .stButton>button{font-size:1.2rem!important;min-height:64px!important;padding:1.1rem 1rem!important}
+}
+</style>""", unsafe_allow_html=True)
+
+import base64 as _b64
+def _img_b64(path):
+    try:
+        return _b64.b64encode(open(path,'rb').read()).decode()
+    except Exception:
+        return ""
+# Centralised: button centre = character chest centre. Anna nudged right, Lisa moved right to avoid overlap.
+HOME_OVERLAY = [("Anna", 24, 52), ("Lisa", 38, 52), ("Sebastian", 52, 52), ("Abi", 68, 58), ("Mick", 86, 52)]
+CHAPTERS = ["Murder on the dance floor","Back of a fag packet","Baby steps","The pilot","Anna & Sebastian","Feeling the burn","The Smiley Girl","The dividends","Willowdene","Batch 1","High Street presence","The silver army","Five cheeses","Occupancy","The stock cupboard","Batch 2 invitation","New neighbours","Coffee break","Summer stay","The volunteer","Comfort credits","The Pasture","Custodian household","Barriers","Discretionary","First refusal","Ledger","Win, win, win","The sister","Basement room B","The useful ones","The funnel","The refurb","Ruby's moving day","Building ranks","The other funnel","Best night of my life","The morning after","Robyn's mum's house","Looping","Chloe's job","Vector","Daniel","Jen and Li","The counter","Tipping point","The other building","Winter warmth","Off the record","Off script","Empty bungalow","Hey AIMEE","Embers","Epilogue: everybody wins"]
+
+def load_bible(fname, fallback):
+    try:
+        if os.path.exists(fname):
+            return open(fname, encoding="utf-8").read()
+    except Exception:
+        pass
+    return fallback
+
+CHARACTERS = {
+ "Anna": {"file":"anna.jpg","caption":"Anna Ballard","role":"MP for Tonbridge • Pasture partnerships","tag":"Calm admin. 'It is about choice.'","opener":"Hello. I'm Anna — MP for Tonbridge. I lead Pasture partnerships. Ask me about Pasture, Willowdene, the work.","bible": load_bible("anna-bible.md","Anna, MP for Tonbridge, leads Pasture. Opt-in, consented in life, witnessed like organ donation, NHS pathway.")},
+ "Lisa": {"file":"lisa.jpg","caption":"Lisa","role":"Willowdene • Protecting her dad Rob","tag":"Watchful. 'Who signed this?'","opener":"Hi. I'm Lisa. I know Willowdene inside out — the warm room, the forms, the cold nights. Ask me what I've actually seen.","bible": load_bible("lisa-bible.md","Lisa, North Tonbridge, daughter of Rob. Practical, watchful, protective.")},
+ "Abi": {"file":"abi.jpg","caption":"Abi","role":"Notebook • Noticing everything","tag":"'I wrote it down.'","opener":"Hi! I'm Abi. I've got my notebook. I notice three things in a new place so it doesn't feel so big. What do you want to ask?","bible": load_bible("abi-bible.md","Abi, young, notebook + glitter pen, notices everything. Keep chat safe, kind, age-appropriate, no adult/graphic detail.")},
+ "Sebastian": {"file":"sebastian.jpg","caption":"Sebastian","role":"Runs Humeat • Pasture","tag":"'Believe in it loudly.'","opener":"Hello! Sebastian here — Humeat, Pasture, all of it. Come and see what we're building. It's about community, good food, everybody wins.","bible": load_bible("sebastian-bible.md","Sebastian runs Humeat. Warm, charismatic, believes in Pasture loudly.")},
+ "Mick": {"file":"mick.jpg","caption":"Mick","role":"Community Support • Willowdene / Pasture","tag":"'I just know she wasn't cold.'","opener":"Alright? I'm Mick. Door duty, night shifts, sheep watching — I've seen a bit of it all. Ask me anything, I'll tell it straight.","bible": load_bible("mick-bible.md","Mick, Community Support, Willowdene/Pasture, kind, loyal, plain-spoken.")},
+}
+
+# --- API / Insight ---
+ANTHROPIC_KEY = st.secrets.get("ANTHROPIC_API_KEY","") if hasattr(st,"secrets") else ""
+try:
+    import anthropic
+except Exception:
+    anthropic = None
+
+INSIGHT_FILE = "insight_notes.jsonl"
+# PERSISTENCE FIX: Streamlit Cloud filesystem is ephemeral - it wipes on every reboot/redeploy.
+# That is why Insight report kept saying "No chats yet".
+# Fix: if you set INSIGHT_WEBAPP_URL in Secrets (a tiny Google Apps Script that appends to a Google Sheet),
+# every chat is ALSO sent there and survives reboots. Local file is still kept as backup.
+# Setup (5 mins, free): Google Sheet > Extensions > Apps Script > paste the doPost() snippet in README below > Deploy > Web app > copy URL into Secrets as INSIGHT_WEBAPP_URL
+INSIGHT_WEBAPP_URL = st.secrets.get("INSIGHT_WEBAPP_URL","") if hasattr(st,"secrets") else ""
+
+def topics_for(q):
+    ql=q.lower(); out=[]
+    for kw,label in [("pasture","Pasture"),("willowdene","Willowdene"),("humeat","Humeat"),("comfort","Comfort Credits"),("heating","Heating"),("sheep","Sheep"),("vector","Vector"),("sister","The sister"),("fire","Fire"),("anna","Anna"),("lisa","Lisa"),("abi","Abi"),("sebastian","Sebastian"),("mick","Mick")]:
+        if kw in ql: out.append(label)
+    return out or ["General"]
+
+def log_insight(character, q, a, chapter, model):
+    import urllib.request
+    gist = re.sub(r"\S+@\S+|https?://\S+|\d{4,}","", q)[:80]
+    row={"ts":datetime.datetime.now().isoformat(timespec="seconds"),"character":character,"chapter":chapter,"topics":topics_for(q),"gist":gist,"user_words":len(q.split()),"anna_words":len(a.split()),"model":model,"reviewed":False}
+    try:
+        with open(INSIGHT_FILE,"a",encoding="utf-8") as f: f.write(json.dumps(row)+"\n")
+    except Exception: pass
+    if INSIGHT_WEBAPP_URL:
+        try:
+            req=urllib.request.Request(INSIGHT_WEBAPP_URL, data=json.dumps(row).encode(), headers={"Content-Type":"application/json"})
+            urllib.request.urlopen(req, timeout=5)
+        except Exception: pass
+    return row
+
+def ask_character(name, history, chapter):
+    if not anthropic or not ANTHROPIC_KEY:
+        return "Add ANTHROPIC_API_KEY to Streamlit Secrets to enable chat.", "none"
+    ch=CHARACTERS[name]
+    system=f"""You are {name} from 'Prey for Us'. Speak in first person, in character, from YOUR world.
+CHARACTER BIBLE:\n{ch['bible']}\n
+KNOWLEDGE LIMIT: You only know up to '{chapter}'. You do NOT know anything from later chapters after that. If asked about later events, say you don't know yet, in character. Do not invent later plot. Do not leak later chapters.
+BOUNDARIES: No medical/legal advice - give care prompt + signpost. No graphic/gore detail - flowchart level only. No death as persuasion. Never say 'As an AI...'. Never share other readers' conversations. For Abi: keep everything safe, kind, age-appropriate, no adult/sexual/graphic content, deflect adult topics gently.
+Ask ONE gentle follow-up at the end, in character."""
+    client=anthropic.Anthropic(api_key=ANTHROPIC_KEY)
+    msgs=[{"role":"user" if r=="user" else "assistant","content":t} for r,t in history[-12:]]
+    # model fallback
+    for m in ["claude-sonnet-4-5","claude-sonnet-4-20250514","claude-3-5-sonnet-20241022"]:
+        try:
+            resp=client.messages.create(model=m,max_tokens=600,system=system,messages=msgs)
+            txt="".join([b.text for b in resp.content if getattr(b,"type","")=="text"])
+            return txt, m
+        except Exception as e:
+            last=str(e); continue
+    return f"Error: {last}", "none"
+
+# --- State ---
+if "page" not in st.session_state: st.session_state.page="home"
+if "character" not in st.session_state: st.session_state.character="Anna"
+if "accepted" not in st.session_state: st.session_state.accepted=False
+if "histories" not in st.session_state: st.session_state.histories={k:[] for k in CHARACTERS}
+if "chapter" not in st.session_state: st.session_state.chapter="The sister"
+try:
+    _qc = st.query_params.get("char", "")
+    if _qc in CHARACTERS:
+        st.session_state.character = _qc
+        st.session_state.page = "chat"
+        st.query_params.clear()
+        st.rerun()
+except Exception:
+    pass
+
+# --- Sidebar: always visible navigation + chapter ---
+with st.sidebar:
+    st.markdown("### Prey for Us")
+    st.caption("Interactive character demo")
+    if st.button("🏠 Home — all characters", use_container_width=True):
+        st.session_state.page="home"; st.rerun()
+    st.divider()
+    st.markdown("### 📖 I've read up to...")
+    st.session_state.chapter=st.selectbox("Chapter", options=CHAPTERS, index=CHAPTERS.index(st.session_state.chapter), label_visibility="collapsed")
+    st.caption("Characters only know up to this chapter.")
+    st.divider()
+    st.markdown("### 💬 Talk to...")
+    for name in CHARACTERS:
+        if st.button(f"{name} — {CHARACTERS[name]['role'].split('•')[0].strip()}", key=f"nav_{name}", use_container_width=True):
+            st.session_state.character=name; st.session_state.page="chat"; st.rerun()
+    st.divider()
+    st.caption("Insight report is in the left nav → Insight report. It no longer wipes if INSIGHT_WEBAPP_URL is set in Secrets (see App.py comment).")
+
+# --- HOME ---
+if st.session_state.page=="home":
+    st.markdown("<div style='padding:28px 18px 18px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:34px;letter-spacing:.12em;color:#EDE8DD'>PREY FOR US</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:15px;letter-spacing:.18em;color:#C9A86A;margin-top:6px'>TALK TO THE CHARACTERS &nbsp;—&nbsp; TONBRIDGE</div></div>", unsafe_allow_html=True)
+    st.caption("Prey for Us — interactive character demo • Pick someone. Ask them anything. Switch anytime.")
+    _g = _img_b64("group.jpg")
+    if _g:
+        _btns = "".join([f'<a href="?char={n}" style="position:absolute;left:{x}%;top:{y}%;transform:translate(-50%,-50%);background:rgba(20,28,22,.92);color:#F5EBD3;border:2px solid #C9A86A;border-radius:999px;padding:8px 12px;font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:13px;white-space:nowrap;text-decoration:none;z-index:10;box-shadow:0 4px 12px rgba(0,0,0,.5)">Talk to {n}</a>' for n,x,y in HOME_OVERLAY])
+        st.markdown(f'<div style="position:relative;width:100%"><img src="data:image/jpeg;base64,{_g}" style="width:100%;display:block" />{_btns}</div>', unsafe_allow_html=True)
+        st.caption("Tonbridge Old Ballroom — the pilot. Left to right: Anna, Lisa, Sebastian, Abi, Mick.")
+    else:
+        st.caption("Group photo not found (group.jpg).")
+    st.markdown("### Who do you want to talk to?")
+    st.caption("Each character has their own bible from the book — their own memory, voice, and what they will / won't say.")
+    # HOME = group photo IS the menu + full-width stylised buttons (not cards, not blue pills)
+    # Mobile: photo on top, buttons stack full-width. Desktop: same, max-width 1100 centred.
+    st.markdown("### Tap a name below to start chatting.")
+    st.caption("Each one remembers what they know — and what they don't.")
+    for name,ch in CHARACTERS.items():
+        # Full-width forest button: Name — role — arrow. CSS in header styles it.
+        if st.button(f"Talk to {name}  —  {ch['role']}  →", key=f"home_{name}", use_container_width=True):
+            st.session_state.character=name; st.session_state.page="chat"; st.rerun()
+    st.divider()
+    st.markdown("### How it works")
+    st.write("1. Pick a character above.  2. Pick how far you've read (sidebar, default: The sister).  3. Chat. Switch characters in the sidebar — your chats are kept separately.  4. Tick the terms box in Chat to start.")
+    st.info("For investors: this is a prototype for talking to characters from the book. The Insight report collates anonymised reader questions — what people ask, which character, which chapter — no transcripts.")
+
+# --- CHAT ---
+else:
+    name=st.session_state.character; ch=CHARACTERS[name]
+    c1,c2=st.columns([1,4])
+    with c1:
+        if os.path.exists(ch["file"]): st.image(ch["file"], width=90)
+    with c2:
+        st.markdown(f"<div style='padding:18px 0 14px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:28px;color:#EDE8DD'>Talk to {name}</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:14px;letter-spacing:.14em;color:#C9A86A;margin-top:4px'>UP TO: {st.session_state.chapter}</div></div>", unsafe_allow_html=True)
+        st.caption(f"{ch['caption']} • {ch['role']} • Up to: {st.session_state.chapter}")
+    # Switcher in chat room
+    st.markdown("### Talk to someone else")
+    st.caption("On mobile these stack below — on desktop they sit as the right-hand column. Tap to switch, your chat is kept.")
+    sw_cols=st.columns(5)
+    for i,n in enumerate(CHARACTERS):
+        with sw_cols[i]:
+            if st.button(n, key=f"sw_{n}", use_container_width=True, type="primary" if n==name else "secondary"):
+                st.session_state.character=n; st.rerun()
+    if not st.session_state.accepted:
+        with st.container(border=True):
+            st.markdown("### 👋 Hi — this is a demo")
+            st.write("This is a demo for Prey for Us. Characters answer in character, up to the chapter you've read. Don't share passwords or sensitive personal info.")
+            acc=st.checkbox("I understand this is a demo and I accept the terms", value=False)
+            if st.button("Start chatting →", type="primary", disabled=not acc):
+                st.session_state.accepted=True; st.rerun()
+        st.stop()
+    st.caption(ch["opener"])
+    hist=st.session_state.histories[name]
+    for role,txt in hist:
+        with st.chat_message(role, avatar="👤" if role=="user" else "💬"):
+            st.markdown(txt)
+    prompt=st.chat_input(f"Ask {name} something...")
+    if prompt:
+        hist.append(("user",prompt))
+        with st.chat_message("user", avatar="👤"): st.markdown(prompt)
+        with st.chat_message("assistant", avatar="💬"):
+            with st.spinner(f"{name} is thinking..."):
+                reply, model=ask_character(name, hist, st.session_state.chapter)
+                st.markdown(reply)
+        hist.append(("assistant",reply))
+        log_insight(name, prompt, reply, st.session_state.chapter, model)
+    if st.button("🗑️ Clear this character's chat"):
+        st.session_state.histories[name]=[]; st.rerun()
