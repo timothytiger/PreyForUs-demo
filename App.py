@@ -153,7 +153,7 @@ Ask ONE gentle follow-up at the end, in character."""
 # --- State ---
 if "page" not in st.session_state: st.session_state.page="home"
 if "character" not in st.session_state: st.session_state.character="Anna"
-if "accepted" not in st.session_state: st.session_state.accepted=False
+if "accepted" not in st.session_state: st.session_state.accepted=True
 if "histories" not in st.session_state: st.session_state.histories={k:[] for k in CHARACTERS}
 if "chapter" not in st.session_state: st.session_state.chapter="The sister"
 try:
@@ -192,7 +192,7 @@ if st.session_state.page=="home":
     if _g:
         _btns = "".join([f'<a href="?char={n}" target="_self" style="position:absolute;left:{x}%;top:{y}%;transform:translate(-50%,-50%);background:rgba(20,28,22,.92);color:#F5EBD3;border:2px solid #C9A86A;border-radius:999px;padding:8px 12px;font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:13px;white-space:nowrap;text-decoration:none;z-index:10;box-shadow:0 4px 12px rgba(0,0,0,.5)">Talk to {n}</a>' for n,x,y in HOME_OVERLAY])
         st.markdown(f'<div class="home-hero" style="position:relative;width:100%"><img src="data:image/jpeg;base64,{_g}" style="width:100%;display:block" />{_btns}</div>', unsafe_allow_html=True)
-        st.markdown("<div style='padding:8px 18px 0'>Tonbridge Old Ballroom", unsafe_allow_html=True) if False else st.caption("Tonbridge Old Ballroom — the pilot. Left to right: Anna, Lisa, Sebastian, Abi, Mick.")
+    st.caption("Tonbridge Old Ballroom — the pilot. Left to right: Anna, Lisa, Sebastian, Abi, Mick.")
     else:
         st.caption("Group photo not found (group.jpg).")
     st.markdown("### Who do you want to talk to?")
@@ -227,15 +227,7 @@ else:
         with sw_cols[i]:
             if st.button(n, key=f"sw_{n}", use_container_width=True, type="primary" if n==name else "secondary"):
                 st.session_state.character=n; st.rerun()
-    if not st.session_state.accepted:
-        with st.container(border=True):
-            st.markdown("### 👋 Hi — this is a demo — tick below to unlock chat")
-            st.write("This is a demo for Prey for Us. Characters answer in character, up to the chapter you've read. Don't share passwords or sensitive personal info.")
-            st.caption("👉 Tick the box, tap Start chatting, then the question box appears below. It stays in this same window.")
-            acc=st.checkbox("I understand this is a demo and I accept the terms", value=False)
-            if st.button("Start chatting →", type="primary", disabled=not acc):
-                st.session_state.accepted=True; st.rerun()
-        st.stop()
+    st.caption("Demo — characters answer in character, up to the chapter you have read. Don't share passwords or sensitive personal info.")
     st.caption(ch["opener"])
     hist=st.session_state.histories[name]
     for role,txt in hist:
