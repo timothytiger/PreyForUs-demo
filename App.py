@@ -115,6 +115,15 @@ p, li, label, span, div{color:#FFFFFF!important}
 [data-testid="stCaption"], small, [data-testid="stForm"] small, .stCaption{color:#FFFFFF!important; opacity:1!important; font-size:14px!important}
 .stButton>button{color:#FFFFFF!important; font-weight:700!important; font-size:16px!important}
 h1,h2,h3{color:#FFFFFF!important}
+
+/* CHAPTER DROPDOWN VISIBLE - Streamlit popover is white bg, global white text made it invisible */
+div[data-baseweb="popover"], div[data-baseweb="popover"] *, div[data-baseweb="menu"], div[data-baseweb="menu"] *, ul[data-baseweb="menu"] *, li[data-baseweb="option"]{
+  background:#FFFFFF!important; background-color:#FFFFFF!important; color:#12110F!important; -webkit-text-fill-color:#12110F!important;
+}
+li[data-baseweb="option"][aria-selected="true"], li[data-baseweb="option"]:hover{
+  background:#EDE8DD!important; color:#12110F!important;
+}
+[data-testid="stSelectbox"] > div, [data-testid="stSelectbox"] input{color:#FFFFFF!important}
 </style>""", unsafe_allow_html=True)
 
 import base64 as _b64
@@ -208,6 +217,14 @@ Ask ONE gentle follow-up at the end, in character."""
 
 # --- Voice: Hear reply (OpenAI TTS, British-steered) ---
 OPENAI_KEY = st.secrets.get("OPENAI_API_KEY","") if hasattr(st,"secrets") else ""
+# Per-character voices - was all 'nova', so Mick sounded like Anna
+VOICES = {
+    "Anna": ("nova", 0.90),       # calm, older, admin - slower
+    "Lisa": ("shimmer", 1.00),    # warm, direct, caring
+    "Abi": ("alloy", 1.15),       # lighter, younger, quicker - distinct from Lisa
+    "Sebastian": ("fable", 1.00), # British, warm, showy, salesman-charm
+    "Mick": ("onyx", 0.90),       # deep, plain-spoken, northern working-class
+}
 def hear_reply(text, name):
     """Generate TTS audio for the latest reply. Returns bytes or None."""
     if not OPENAI_KEY:
@@ -215,7 +232,8 @@ def hear_reply(text, name):
     try:
         import openai as _oai
         _client = _oai.OpenAI(api_key=OPENAI_KEY)
-        _resp = _client.audio.speech.create(model="tts-1", voice="nova", input=text[:1000], speed=0.95)
+        _voice, _speed = VOICES.get(name, ("nova", 0.95))
+        _resp = _client.audio.speech.create(model="tts-1", voice=_voice, input=text[:1000], speed=_speed)
         return _resp.content
     except Exception:
         return None
