@@ -111,7 +111,7 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
 .stTextInput input::placeholder, [data-testid="stTextInput"] input::placeholder{color:rgba(255,255,255,.85)!important; -webkit-text-fill-color:rgba(255,255,255,.85)!important; opacity:1!important}
 [data-testid="stTextInput"] > div, [data-testid="stForm"] > div{background:#1E2A22!important}
 [data-testid="stChatMessage"] *, [data-testid="stChatMessageContent"] *{color:#FFFFFF!important; font-size:17px!important; line-height:1.6!important; font-family:Arial, Helvetica, sans-serif!important}
-p, li, label, span, div{color:#FFFFFF!important}
+p, li, label, span{color:#FFFFFF!important} /* div removed - it was making dropdown white-on-white */
 [data-testid="stCaption"], small, [data-testid="stForm"] small, .stCaption{color:#FFFFFF!important; opacity:1!important; font-size:14px!important}
 .stButton>button{color:#FFFFFF!important; font-weight:700!important; font-size:16px!important}
 h1,h2,h3{color:#FFFFFF!important}
@@ -126,6 +126,17 @@ li[data-baseweb="option"][aria-selected="true"], li[data-baseweb="option"]:hover
 [data-testid="stSelectbox"] > div, [data-testid="stSelectbox"] input{color:#FFFFFF!important}
 </style>""", unsafe_allow_html=True)
 
+st.markdown("""<style>
+
+/* CHAPTER DROPDOWN v2 - STRONGEST - targets Streamlit virtual dropdown, not old baseweb */
+[data-testid="stSelectboxVirtualDropdown"], [data-testid="stSelectboxVirtualDropdown"] *, [role="listbox"], [role="listbox"] *, [role="option"], [role="option"] *,
+div[data-baseweb="popover"], div[data-baseweb="popover"] *, div[data-baseweb="menu"], div[data-baseweb="menu"] *{
+  color:#12110F!important; -webkit-text-fill-color:#12110F!important; background:#FFFFFF!important; background-color:#FFFFFF!important;
+}
+[role="option"][aria-selected="true"]{background:#EDE8DD!important; color:#12110F!important}
+[role="option"]:hover{background:#EDE8DD!important; color:#12110F!important}
+
+</style>""", unsafe_allow_html=True)
 import base64 as _b64
 def _img_b64(path):
     try:
