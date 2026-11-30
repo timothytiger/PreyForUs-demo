@@ -85,6 +85,10 @@ header[data-testid="stHeader"]{background:#12110F!important}
 @media (max-width:640px){
   .block-container{padding-left:18px!important; padding-right:18px!important}
 }
+
+/* ALL BLACK - kill white bottom bar / footer */
+html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stBottom"], [data-testid="stChatFloatingInputContainer"], footer, [data-testid="stFooter"], [data-testid="stDecoration"]{background:#12110F!important; background-color:#12110F!important}
+[data-testid="stBottom"] *, [data-testid="stChatFloatingInputContainer"] *{background:#12110F!important; color:#EDE8DD!important}
 </style>""", unsafe_allow_html=True)
 
 import base64 as _b64
@@ -240,21 +244,26 @@ else:
         st.caption(f"{ch['caption']} • {ch['role']} • Up to: {st.session_state.chapter}")
     st.caption("Demo — characters answer in character, up to the chapter you have read. Don't share passwords or sensitive personal info.")
     st.caption(ch["opener"])
+    # Ask box IN the page, directly under the heading - NOT Streamlit's floating chat_input (that white bar at the bottom)
+    st.markdown(f"<div style='font-family:Arial;font-weight:800;font-size:16px;padding:12px 0 4px'>Ask {name} something…</div>", unsafe_allow_html=True)
+    qcol, bcol = st.columns([4, 1])
+    with qcol:
+        prompt = st.text_input(f"Ask {name} something...", key=f"q_{name}", label_visibility="collapsed", placeholder=f"Ask {name} something...")
+    with bcol:
+        send = st.button("Send →", key=f"send_{name}", use_container_width=True, type="primary")
+    if send and prompt:
+        hist = st.session_state.histories[name]
+        hist.append(("user", prompt))
+        with st.spinner(f"{name} is thinking..."):
+            reply, model = ask_character(name, hist, st.session_state.chapter)
+        hist.append(("assistant", reply))
+        log_insight(name, prompt, reply, st.session_state.chapter, model)
+        st.rerun()
+    # Chat UNDER the Ask box
     hist=st.session_state.histories[name]
     for role,txt in hist:
         with st.chat_message(role, avatar="👤" if role=="user" else "💬"):
             st.markdown(txt)
-    st.markdown(f"<div style='font-family:Arial;font-weight:800;font-size:16px;padding:12px 0 4px'>Ask {name} something… — type below</div>", unsafe_allow_html=True)
-    prompt=st.chat_input(f"Ask {name} something...")
-    if prompt:
-        hist.append(("user",prompt))
-        with st.chat_message("user", avatar="👤"): st.markdown(prompt)
-        with st.chat_message("assistant", avatar="💬"):
-            with st.spinner(f"{name} is thinking..."):
-                reply, model=ask_character(name, hist, st.session_state.chapter)
-                st.markdown(reply)
-        hist.append(("assistant",reply))
-        log_insight(name, prompt, reply, st.session_state.chapter, model)
     if st.button("🗑️ Clear this character's chat"):
         st.session_state.histories[name]=[]; st.rerun()
     # Switcher UNDERNEATH chat - character first, chat second, switcher last
