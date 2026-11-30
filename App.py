@@ -192,7 +192,7 @@ if st.session_state.page=="home":
     if _g:
         _btns = "".join([f'<a href="?char={n}" target="_self" style="position:absolute;left:{x}%;top:{y}%;transform:translate(-50%,-50%);background:rgba(20,28,22,.92);color:#F5EBD3;border:2px solid #C9A86A;border-radius:999px;padding:8px 12px;font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:13px;white-space:nowrap;text-decoration:none;z-index:10;box-shadow:0 4px 12px rgba(0,0,0,.5)">Talk to {n}</a>' for n,x,y in HOME_OVERLAY])
         st.markdown(f'<div class="home-hero" style="position:relative;width:100%"><img src="data:image/jpeg;base64,{_g}" style="width:100%;display:block" />{_btns}</div>', unsafe_allow_html=True)
-    st.caption("Tonbridge Old Ballroom — the pilot. Left to right: Anna, Lisa, Sebastian, Abi, Mick.")
+        st.caption("Tonbridge Old Ballroom — the pilot. Left to right: Anna, Lisa, Sebastian, Abi, Mick.")
     else:
         st.caption("Group photo not found (group.jpg).")
     st.markdown("### Who do you want to talk to?")
@@ -207,7 +207,7 @@ if st.session_state.page=="home":
             st.session_state.character=name; st.session_state.page="chat"; st.rerun()
     st.divider()
     st.markdown("### How it works")
-    st.write("1. Pick a character above.  2. Pick how far you've read (sidebar, default: The sister).  3. Chat. Switch characters in the sidebar — your chats are kept separately.  4. Tick the terms box in Chat to start.")
+    st.write("1. Pick a character above.  2. Pick how far you've read (sidebar, default: The sister).  3. Chat. Switch characters in the sidebar — your chats are kept separately.  4. Type your question — chat opens straight away.")
     st.info("For investors: this is a prototype for talking to characters from the book. The Insight report collates anonymised reader questions — what people ask, which character, which chapter — no transcripts.")
 
 # --- CHAT ---
