@@ -101,6 +101,20 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
 /* INPUT AT TOP - STICKY, never scroll to find it */
 .ask-top{position:sticky;top:0;z-index:50;background:#12110F!important;padding:14px 0 10px;border-bottom:1px solid rgba(201,168,106,.35)}
 .ask-top .stTextInput input{font-size:17px!important;padding:14px 12px!important}
+
+/* FONT READABLE v2 - pure white, bold, larger, no pale-on-grey */
+.stTextInput input, [data-testid="stTextInput"] input, input[type="text"], [data-testid="stForm"] input, [data-testid="stForm"] [data-testid="stTextInput"] input{
+  background:#1E2A22!important; background-color:#1E2A22!important; color:#FFFFFF!important; -webkit-text-fill-color:#FFFFFF!important;
+  font-size:18px!important; font-weight:700!important; line-height:1.4!important; caret-color:#FFFFFF!important;
+  border:2px solid #C9A86A!important; border-radius:8px!important; padding:14px 12px!important;
+}
+.stTextInput input::placeholder, [data-testid="stTextInput"] input::placeholder{color:rgba(255,255,255,.85)!important; -webkit-text-fill-color:rgba(255,255,255,.85)!important; opacity:1!important}
+[data-testid="stTextInput"] > div, [data-testid="stForm"] > div{background:#1E2A22!important}
+[data-testid="stChatMessage"] *, [data-testid="stChatMessageContent"] *{color:#FFFFFF!important; font-size:17px!important; line-height:1.6!important; font-family:Arial, Helvetica, sans-serif!important}
+p, li, label, span, div{color:#FFFFFF!important}
+[data-testid="stCaption"], small, [data-testid="stForm"] small, .stCaption{color:#FFFFFF!important; opacity:1!important; font-size:14px!important}
+.stButton>button{color:#FFFFFF!important; font-weight:700!important; font-size:16px!important}
+h1,h2,h3{color:#FFFFFF!important}
 </style>""", unsafe_allow_html=True)
 
 import base64 as _b64
@@ -164,12 +178,19 @@ def log_insight(character, q, a, chapter, model):
         except Exception: pass
     return row
 
+SHARED_WORLD = """SHARED PUBLIC WORLD - every character knows these public facts, even if their own bible is short:
+- Humeat = Sebastian's community food venture. Pasture catering, buffet, Academy free lunch, leaflets, High Street Information Centre, Heavy Nettle drink (hydrogen water + nettles). Warm, community, good food, everybody wins. If a reader writes 'humeat' lower-case or misspells it, they mean Humeat - never say you don't know what Humeat is.
+- Willowdene / Willowdene Lodge = the care home / lodge. Feeder to Pasture. Summer Stay 28 days, Winter Warmth, Comfort Credits, whiteboard, stock cupboard, Goodbye booth.
+- Pasture = opt-in provision, consented in life, witnessed like organ donation, handled by existing NHS pathway. Pasture mkII on Vauxhall Lane. Pilot at Tonbridge Old Ballroom / Angel Centre.
+- Tonbridge = town in Kent. Characters live/work there.
+Always answer from this shared world + your own bible. Never claim you don't know a shared term."""
+
 def ask_character(name, history, chapter):
     if not anthropic or not ANTHROPIC_KEY:
         return "Add ANTHROPIC_API_KEY to Streamlit Secrets to enable chat.", "none"
     ch=CHARACTERS[name]
     system=f"""You are {name} from 'Prey for Us'. Speak in first person, in character, from YOUR world.
-CHARACTER BIBLE:\n{ch['bible']}\n
+CHARACTER BIBLE:\n{ch['bible']}\n\n{SHARED_WORLD}\n
 KNOWLEDGE LIMIT: You only know up to '{chapter}'. You do NOT know anything from later chapters after that. If asked about later events, say you don't know yet, in character. Do not invent later plot. Do not leak later chapters.
 BOUNDARIES: No medical/legal advice - give care prompt + signpost. No graphic/gore detail - flowchart level only. No death as persuasion. Never say 'As an AI...'. Never share other readers' conversations. For Abi: keep everything safe, kind, age-appropriate, no adult/sexual/graphic content, deflect adult topics gently.
 Ask ONE gentle follow-up at the end, in character."""
@@ -184,6 +205,20 @@ Ask ONE gentle follow-up at the end, in character."""
         except Exception as e:
             last=str(e); continue
     return "Sorry — the chat model is unavailable right now. Please try again in a moment.", "none"
+
+# --- Voice: Hear reply (OpenAI TTS, British-steered) ---
+OPENAI_KEY = st.secrets.get("OPENAI_API_KEY","") if hasattr(st,"secrets") else ""
+def hear_reply(text, name):
+    """Generate TTS audio for the latest reply. Returns bytes or None."""
+    if not OPENAI_KEY:
+        return None
+    try:
+        import openai as _oai
+        _client = _oai.OpenAI(api_key=OPENAI_KEY)
+        _resp = _client.audio.speech.create(model="tts-1", voice="nova", input=text[:1000], speed=0.95)
+        return _resp.content
+    except Exception:
+        return None
 
 # --- State ---
 if "page" not in st.session_state: st.session_state.page="home"
@@ -217,7 +252,6 @@ with st.sidebar:
         if st.button(f"{name} — {CHARACTERS[name]['role'].split('•')[0].strip()}", key=f"nav_{name}", use_container_width=True):
             st.session_state.character=name; st.session_state.page="chat"; st.rerun()
     st.divider()
-    st.caption("Insight report is in the left nav → Insight report. It no longer wipes if INSIGHT_WEBAPP_URL is set in Secrets (see App.py comment).")
 
 # --- HOME ---
 if st.session_state.page=="home":
@@ -285,6 +319,18 @@ else:
                 st.markdown(txt)
     if hist:
         st.caption("Newest first — latest reply is at the top, just under the Ask box.")
+    # HEAR REPLY - voice back
+    _last_asst = None
+    for _r,_tx in reversed(hist):
+        if _r=="assistant":
+            _last_asst=_tx; break
+    if _last_asst:
+        if st.button(f"🔊 Hear {name}'s reply", key=f"hear_{name}"):
+            _audio = hear_reply(_last_asst, name)
+            if _audio:
+                st.audio(_audio, format="audio/mp3")
+            else:
+                st.caption("Voice needs OPENAI_API_KEY in Streamlit Secrets.")
     if st.button("🗑️ Clear this character's chat"):
         st.session_state.histories[name]=[]; st.rerun()
     # Switcher UNDERNEATH chat - character first, chat second, switcher last
