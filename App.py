@@ -1,78 +1,302 @@
-import os
-import anthropic
-from dotenv import load_dotenv
 
-load_dotenv()
+import os, json, re, datetime
+import streamlit as st
 
-ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
+st.set_page_config(page_title="Prey for Us — Talk to the characters", page_icon="💬", layout="wide")
 
-if not ANTHROPIC_API_KEY:
-    raise ValueError("ANTHROPIC_API_KEY not found. Please set it in your .env file.")
+# --- THEME v3: ATMOSPHERIC / PHOTOGRAPHIC - NO clip-art, NO flat cartoon buttons ---
+# Rule: photos do the work. Type + thin lines + dark translucent overlays only.
+# No coloured pills, no fake bubbles, no illustrated mockups.
+st.markdown("""<style>
+:root{--ink:#12110F;--paper:#EDE8DD;--gold:#C9A86A;--mist:rgba(18,17,15,.72)}
+html,body,[data-testid="stAppViewContainer"]{background:#12110F;color:#EDE8DD}
+.block-container{max-width:1000px;padding:72px 0 3rem 0;background:#12110F}
+h1,h2,h3{font-family:Arial, Helvetica, sans-serif!important;color:#EDE8DD!important;font-weight:800!important;letter-spacing:.02em}
+p,li,label,span{font-family:Arial, Helvetica, sans-serif;color:#EDE8DD}
+/* Photos: full-bleed, no rounded cartoon corners, thin gold rule underneath */
+img{border-radius:0!important;filter:saturate(.92) contrast(1.04) brightness(.96)}
+/* Buttons: transparent, thin gold/cream border, serif, like a film credit - NOT a coloured pill */
+.stButton>button{
+  background:transparent!important;color:#EDE8DD!important;
+  border:1px solid rgba(237,232,221,.55)!important;border-radius:0!important;
+  padding:1rem 1.1rem!important;font-family:Arial, Helvetica, sans-serif!important;font-size:1.15rem!important;
+  letter-spacing:.04em!important;text-align:left!important;box-shadow:none!important}
+.stButton>button:hover{background:rgba(237,232,221,.12)!important;border-color:var(--gold)!important;color:white!important}
+.stButton>button:active{background:rgba(201,168,106,.18)!important}
+/* Sidebar: dark, same as app */
+[data-testid="stSidebar"]{background:#171512!important;border-right:1px solid rgba(201,168,106,.35)}
+[data-testid="stSidebar"] *{color:#EDE8DD!important}
+/* Chat: no fake bubbles. Just type, with a thin gold rule between turns */
+[data-testid="stChatMessage"]{background:transparent!important;border:none!important;border-bottom:1px solid rgba(201,168,106,.25)!important;border-radius:0!important;padding:1rem 0!important}
+[data-testid="stChatMessageAvatar"]{display:none}
+/* Inputs: underline only */
+.stTextInput input, .stSelectbox>div>div{background:transparent!important;border:none!important;border-bottom:1px solid var(--gold)!important;color:#EDE8DD!important;border-radius:0!important}
+@media (max-width:640px){
+  .block-container{padding-left:0!important;padding-right:0!important}
+  h1{font-size:1.9rem!important}
+  .stButton>button{font-size:1.2rem!important;min-height:64px!important;padding:1.1rem 1rem!important}
+}
 
-client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+/* ALIGNMENT FIX - stop Streamlit top bar clipping Talk to / PREY FOR US header */
+header[data-testid="stHeader"]{background:#12110F!important}
+[data-testid="stToolbar"]{top:12px!important}
+[data-testid="stAppViewContainer"]{padding-top:0!important}
+/* Home buttons: left-aligned like preview, not centred */
+.stButton>button{text-align:left!important;justify-content:flex-start!important;padding-left:22px!important}
+/* Chat header: no clipping, portrait + title aligned top */
+.chat-head{display:flex;gap:16px;align-items:flex-start}
+@media (max-width:640px){
+  .block-container{padding-top:64px!important}
+  .stButton>button{text-align:left!important}
+}
 
+/* READABILITY FIX - investor info box was pale-on-pale */
+[data-testid="stAlert"], .stAlert, div[role="alert"]{
+  background:#EDE8DD!important; color:#12110F!important; border:1px solid #C9A86A!important; border-radius:8px!important;
+}
+[data-testid="stAlert"] *, .stAlert *, div[role="alert"] *{
+  color:#12110F!important; font-family:Arial, Helvetica, sans-serif!important; font-size:15px!important; line-height:1.5!important;
+}
+[data-testid="stAlert"] a, .stAlert a{color:#12110F!important; text-decoration:underline!important}
 
-def get_text_from_response(resp):
-    """Safely extract all text from a Claude response.
+/* FULL-WIDTH HOME - group photo fills width, no narrow centred column */
+.block-container{max-width:100%!important;padding-left:0!important;padding-right:0!important}
+.home-hero{width:100%!important;max-width:100%!important;margin:0!important;padding:0!important}
+.home-hero img{width:100%!important;height:auto!important;min-height:58vh!important;object-fit:cover!important;display:block}
+@media (max-width:640px){
+  .home-hero img{min-height:46vh!important}
+}
 
-    Claude can return multiple content blocks, e.g. text, tool_use,
-    thinking, etc. Only text blocks have a .text attribute, so we
-    need to filter for those instead of assuming content[0].text.
-    """
-    texts = []
-    content = getattr(resp, "content", None) or []
+/* NO WHITE BACKGROUND + LEFT MARGIN */
+[data-testid="stAppViewContainer"], [data-testid="stMain"], .block-container, [data-testid="stChatMessage"], [data-testid="stChatMessageContent"]{
+  background:#12110F!important; color:#EDE8DD!important;
+}
+.block-container{padding-left:28px!important; padding-right:28px!important; margin-left:0!important}
+[data-testid="stChatMessage"]{padding-left:4px!important; border-bottom:1px solid rgba(201,168,106,.25)!important}
+[data-testid="stChatMessage"] *, [data-testid="stChatMessageContent"] *{color:#EDE8DD!important; background:transparent!important}
+/* Chat input bar - was white in Streamlit default */
+[data-testid="stChatFloatingInputContainer"], [data-testid="stChatInput"], .stChatInput, [data-testid="stBottom"]{
+  background:#12110F!important; color:#EDE8DD!important;
+}
+[data-testid="stChatInput"] textarea, .stChatInput textarea{background:#1E2A22!important; color:#EDE8DD!important; border:1px solid #C9A86A!important; border-radius:8px!important}
+[data-testid="stChatInput"] textarea::placeholder{color:rgba(237,232,221,.6)!important}
+/* Kill any remaining white cards */
+[data-testid="stVerticalBlock"] > div{background:transparent!important}
+@media (max-width:640px){
+  .block-container{padding-left:18px!important; padding-right:18px!important}
+}
 
-    for block in content:
-        # SDK object style: block.type == "text" and block.text exists
-        if getattr(block, "type", None) == "text":
-            texts.append(getattr(block, "text", "") or "")
-        # Dict style (just in case): {"type": "text", "text": "..."}
-        elif isinstance(block, dict) and block.get("type") == "text":
-            texts.append(block.get("text", "") or "")
+/* ALL BLACK - kill white bottom bar / footer */
+html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stBottom"], [data-testid="stChatFloatingInputContainer"], footer, [data-testid="stFooter"], [data-testid="stDecoration"]{background:#12110F!important; background-color:#12110F!important}
+[data-testid="stBottom"] *, [data-testid="stChatFloatingInputContainer"] *{background:#12110F!important; color:#EDE8DD!important}
 
-    return "".join(texts)
+/* TEXT INPUT READABLE - was white bg + pale cream text */
+.stTextInput input, [data-testid="stTextInput"] input, input[type="text"]{
+  background:#1E2A22!important; background-color:#1E2A22!important; color:#EDE8DD!important; -webkit-text-fill-color:#EDE8DD!important;
+  border:1px solid #C9A86A!important; border-radius:8px!important; caret-color:#EDE8DD!important;
+}
+.stTextInput input::placeholder, [data-testid="stTextInput"] input::placeholder{color:rgba(237,232,221,.75)!important; -webkit-text-fill-color:rgba(237,232,221,.75)!important; opacity:1!important}
+[data-testid="stTextInput"] > div{background:#1E2A22!important}
 
+/* INPUT AT TOP - STICKY, never scroll to find it */
+.ask-top{position:sticky;top:0;z-index:50;background:#12110F!important;padding:14px 0 10px;border-bottom:1px solid rgba(201,168,106,.35)}
+.ask-top .stTextInput input{font-size:17px!important;padding:14px 12px!important}
+</style>""", unsafe_allow_html=True)
 
-def ask_anna(prompt):
+import base64 as _b64
+def _img_b64(path):
     try:
-        resp = client.messages.create(
-            model="claude-sonnet-4-20250514",
-            max_tokens=1000,
-            system="You are Anna, a friendly and thoughtful assistant.",
-            messages=[
-                {"role": "user", "content": prompt}
-            ],
-        )
+        return _b64.b64encode(open(path,'rb').read()).decode()
+    except Exception:
+        return ""
+# Centralised: button centre = character chest centre. Anna nudged right, Lisa moved right to avoid overlap.
+HOME_OVERLAY = [("Anna", 24, 52), ("Lisa", 38, 52), ("Sebastian", 52, 52), ("Abi", 68, 58), ("Mick", 86, 52)]
+CHAPTERS = ["Murder on the dance floor","Back of a fag packet","Baby steps","The pilot","Anna & Sebastian","Feeling the burn","The Smiley Girl","The dividends","Willowdene","Batch 1","High Street presence","The silver army","Five cheeses","Occupancy","The stock cupboard","Batch 2 invitation","New neighbours","Coffee break","Summer stay","The volunteer","Comfort credits","The Pasture","Custodian household","Barriers","Discretionary","First refusal","Ledger","Win, win, win","The sister","Basement room B","The useful ones","The funnel","The refurb","Ruby's moving day","Building ranks","The other funnel","Best night of my life","The morning after","Robyn's mum's house","Looping","Chloe's job","Vector","Daniel","Jen and Li","The counter","Tipping point","The other building","Winter warmth","Off the record","Off script","Empty bungalow","Hey AIMEE","Embers","Epilogue: everybody wins"]
 
-        reply = get_text_from_response(resp)
+def load_bible(fname, fallback):
+    try:
+        if os.path.exists(fname):
+            return open(fname, encoding="utf-8").read()
+    except Exception:
+        pass
+    return fallback
 
-        if not reply.strip():
-            # Helpful fallback if Claude returned no text
-            # e.g. it returned only a tool_use / thinking block
-            stop_reason = getattr(resp, "stop_reason", "unknown")
-            content_types = [
-                getattr(b, "type", type(b).__name__)
-                for b in (getattr(resp, "content", None) or [])
-            ]
-            print(f"Anna returned no text (stop_reason={stop_reason}, blocks={content_types})")
-            return
+CHARACTERS = {
+ "Anna": {"file":"anna.jpg","caption":"Anna Ballard","role":"MP for Tonbridge • Pasture partnerships","tag":"Calm admin. 'It is about choice.'","opener":"Hello. I'm Anna — MP for Tonbridge. I lead Pasture partnerships. Ask me about Pasture, Willowdene, the work.","bible": load_bible("anna-bible.md","Anna, MP for Tonbridge, leads Pasture. Opt-in, consented in life, witnessed like organ donation, NHS pathway.")},
+ "Lisa": {"file":"lisa.jpg","caption":"Lisa","role":"Willowdene • Protecting her dad Rob","tag":"Watchful. 'Who signed this?'","opener":"Hi. I'm Lisa. I know Willowdene inside out — the warm room, the forms, the cold nights. Ask me what I've actually seen.","bible": load_bible("lisa-bible.md","Lisa, North Tonbridge, daughter of Rob. Practical, watchful, protective.")},
+ "Abi": {"file":"abi.jpg","caption":"Abi","role":"Notebook • Noticing everything","tag":"'I wrote it down.'","opener":"Hi! I'm Abi. I've got my notebook. I notice three things in a new place so it doesn't feel so big. What do you want to ask?","bible": load_bible("abi-bible.md","Abi, young, notebook + glitter pen, notices everything. Keep chat safe, kind, age-appropriate, no adult/graphic detail.")},
+ "Sebastian": {"file":"sebastian.jpg","caption":"Sebastian","role":"Runs Humeat • Pasture","tag":"'Believe in it loudly.'","opener":"Hello! Sebastian here — Humeat, Pasture, all of it. Come and see what we're building. It's about community, good food, everybody wins.","bible": load_bible("sebastian-bible.md","Sebastian runs Humeat. Warm, charismatic, believes in Pasture loudly.")},
+ "Mick": {"file":"mick.jpg","caption":"Mick","role":"Community Support • Willowdene / Pasture","tag":"'I just know she wasn't cold.'","opener":"Alright? I'm Mick. Door duty, night shifts, sheep watching — I've seen a bit of it all. Ask me anything, I'll tell it straight.","bible": load_bible("mick-bible.md","Mick, Community Support, Willowdene/Pasture, kind, loyal, plain-spoken.")},
+}
 
-        print(f"Anna: {reply}")
+# --- API / Insight ---
+ANTHROPIC_KEY = st.secrets.get("ANTHROPIC_API_KEY","") if hasattr(st,"secrets") else ""
+try:
+    import anthropic
+except Exception:
+    anthropic = None
 
-    except Exception as e:
-        print(f"Error: {e}")
+INSIGHT_FILE = "insight_notes.jsonl"
+# PERSISTENCE FIX: Streamlit Cloud filesystem is ephemeral - it wipes on every reboot/redeploy.
+# That is why Insight report kept saying "No chats yet".
+# Fix: if you set INSIGHT_WEBAPP_URL in Secrets (a tiny Google Apps Script that appends to a Google Sheet),
+# every chat is ALSO sent there and survives reboots. Local file is still kept as backup.
+# Setup (5 mins, free): Google Sheet > Extensions > Apps Script > paste the doPost() snippet in README below > Deploy > Web app > copy URL into Secrets as INSIGHT_WEBAPP_URL
+INSIGHT_WEBAPP_URL = st.secrets.get("INSIGHT_WEBAPP_URL","") if hasattr(st,"secrets") else ""
 
+def topics_for(q):
+    ql=q.lower(); out=[]
+    for kw,label in [("pasture","Pasture"),("willowdene","Willowdene"),("humeat","Humeat"),("comfort","Comfort Credits"),("heating","Heating"),("sheep","Sheep"),("vector","Vector"),("sister","The sister"),("fire","Fire"),("anna","Anna"),("lisa","Lisa"),("abi","Abi"),("sebastian","Sebastian"),("mick","Mick")]:
+        if kw in ql: out.append(label)
+    return out or ["General"]
 
-if __name__ == "__main__":
-    print("Anna is ready. Type 'exit' to quit.")
-    while True:
-        prompt = input("You: ").strip()
+def log_insight(character, q, a, chapter, model):
+    import urllib.request
+    gist = re.sub(r"\S+@\S+|https?://\S+|\d{4,}","", q)[:80]
+    row={"ts":datetime.datetime.now().isoformat(timespec="seconds"),"character":character,"chapter":chapter,"topics":topics_for(q),"gist":gist,"user_words":len(q.split()),"anna_words":len(a.split()),"model":model,"reviewed":False}
+    try:
+        with open(INSIGHT_FILE,"a",encoding="utf-8") as f: f.write(json.dumps(row)+"\n")
+    except Exception: pass
+    if INSIGHT_WEBAPP_URL:
+        try:
+            req=urllib.request.Request(INSIGHT_WEBAPP_URL, data=json.dumps(row).encode(), headers={"Content-Type":"application/json"})
+            urllib.request.urlopen(req, timeout=5)
+        except Exception: pass
+    return row
 
-        if prompt.lower() in ("exit", "quit"):
-            print("Anna: Goodbye!")
-            break
+def ask_character(name, history, chapter):
+    if not anthropic or not ANTHROPIC_KEY:
+        return "Add ANTHROPIC_API_KEY to Streamlit Secrets to enable chat.", "none"
+    ch=CHARACTERS[name]
+    system=f"""You are {name} from 'Prey for Us'. Speak in first person, in character, from YOUR world.
+CHARACTER BIBLE:\n{ch['bible']}\n
+KNOWLEDGE LIMIT: You only know up to '{chapter}'. You do NOT know anything from later chapters after that. If asked about later events, say you don't know yet, in character. Do not invent later plot. Do not leak later chapters.
+BOUNDARIES: No medical/legal advice - give care prompt + signpost. No graphic/gore detail - flowchart level only. No death as persuasion. Never say 'As an AI...'. Never share other readers' conversations. For Abi: keep everything safe, kind, age-appropriate, no adult/sexual/graphic content, deflect adult topics gently.
+Ask ONE gentle follow-up at the end, in character."""
+    client=anthropic.Anthropic(api_key=ANTHROPIC_KEY)
+    msgs=[{"role":"user" if r=="user" else "assistant","content":t} for r,t in history[-12:]]
+    # model fallback
+    for m in ["claude-sonnet-4-5-20250929", "claude-sonnet-4-5", "claude-haiku-4-5-20251001", "claude-opus-4-1-20250805"]:
+        try:
+            resp=client.messages.create(model=m,max_tokens=600,system=system,messages=msgs)
+            txt="".join([b.text for b in resp.content if getattr(b,"type","")=="text"])
+            return txt, m
+        except Exception as e:
+            last=str(e); continue
+    return "Sorry — the chat model is unavailable right now. Please try again in a moment.", "none"
 
-        if not prompt:
-            continue
+# --- State ---
+if "page" not in st.session_state: st.session_state.page="home"
+if "character" not in st.session_state: st.session_state.character="Anna"
+if "accepted" not in st.session_state: st.session_state.accepted=True
+if "histories" not in st.session_state: st.session_state.histories={k:[] for k in CHARACTERS}
+if "chapter" not in st.session_state: st.session_state.chapter="The sister"
+try:
+    _qc = st.query_params.get("char", "")
+    if _qc in CHARACTERS:
+        st.session_state.character = _qc
+        st.session_state.page = "chat"
+        st.query_params.clear()
+        st.rerun()
+except Exception:
+    pass
 
-        ask_anna(prompt)
+# --- Sidebar: always visible navigation + chapter ---
+with st.sidebar:
+    st.markdown("### Prey for Us")
+    st.caption("Interactive character demo")
+    if st.button("🏠 Home — all characters", use_container_width=True):
+        st.session_state.page="home"; st.rerun()
+    st.divider()
+    st.markdown("### 📖 I've read up to...")
+    st.session_state.chapter=st.selectbox("Chapter", options=CHAPTERS, index=CHAPTERS.index(st.session_state.chapter), label_visibility="collapsed")
+    st.caption("Characters only know up to this chapter.")
+    st.divider()
+    st.markdown("### 💬 Talk to...")
+    for name in CHARACTERS:
+        if st.button(f"{name} — {CHARACTERS[name]['role'].split('•')[0].strip()}", key=f"nav_{name}", use_container_width=True):
+            st.session_state.character=name; st.session_state.page="chat"; st.rerun()
+    st.divider()
+    st.caption("Insight report is in the left nav → Insight report. It no longer wipes if INSIGHT_WEBAPP_URL is set in Secrets (see App.py comment).")
+
+# --- HOME ---
+if st.session_state.page=="home":
+    st.markdown("<div style='padding:8px 18px 18px;margin-top:8px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:34px;letter-spacing:.12em;color:#EDE8DD'>PREY FOR US</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:15px;letter-spacing:.18em;color:#C9A86A;margin-top:6px'>TALK TO THE CHARACTERS &nbsp;—&nbsp; TONBRIDGE</div></div>", unsafe_allow_html=True)
+    st.caption("Prey for Us — interactive character demo • Pick someone. Ask them anything. Switch anytime.")
+    _g = _img_b64("group.jpg")
+    if _g:
+        _btns = "".join([f'<a href="?char={n}" target="_self" style="position:absolute;left:{x}%;top:{y}%;transform:translate(-50%,-50%);background:rgba(20,28,22,.92);color:#F5EBD3;border:2px solid #C9A86A;border-radius:999px;padding:8px 12px;font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:13px;white-space:nowrap;text-decoration:none;z-index:10;box-shadow:0 4px 12px rgba(0,0,0,.5)">Talk to {n}</a>' for n,x,y in HOME_OVERLAY])
+        st.markdown(f'<div class="home-hero" style="position:relative;width:100%"><img src="data:image/jpeg;base64,{_g}" style="width:100%;display:block" />{_btns}</div>', unsafe_allow_html=True)
+        st.caption("Tonbridge Old Ballroom — the pilot. Left to right: Anna, Lisa, Sebastian, Abi, Mick.")
+    else:
+        st.caption("Group photo not found (group.jpg).")
+    st.markdown("### Who do you want to talk to?")
+    st.caption("Each character has their own bible from the book — their own memory, voice, and what they will / won't say.")
+    # HOME = group photo IS the menu + full-width stylised buttons (not cards, not blue pills)
+    # Mobile: photo on top, buttons stack full-width. Desktop: same, max-width 1100 centred.
+    st.markdown("### Tap a name below to start chatting.")
+    st.caption("Each one remembers what they know — and what they don't.")
+    for name,ch in CHARACTERS.items():
+        # Full-width forest button: Name — role — arrow. CSS in header styles it.
+        if st.button(f"Talk to {name}  —  {ch['role']}  →", key=f"home_{name}", use_container_width=True):
+            st.session_state.character=name; st.session_state.page="chat"; st.rerun()
+    st.divider()
+    st.markdown("### How it works")
+    st.write("1. Pick a character above.  2. Pick how far you've read (sidebar, default: The sister).  3. Chat. Switch characters in the sidebar — your chats are kept separately.  4. Type your question — chat opens straight away.")
+    st.info("For investors: this is a prototype for talking to characters from the book. The Insight report collates anonymised reader questions — what people ask, which character, which chapter — no transcripts.")
+
+# --- CHAT ---
+else:
+    name=st.session_state.character; ch=CHARACTERS[name]
+    c1,c2=st.columns([1,4], gap='medium')
+    with c1:
+        if os.path.exists(ch["file"]): st.image(ch["file"], width=90)
+    with c2:
+        st.markdown(f"<div style='padding:18px 0 14px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:28px;font-weight:800;color:#EDE8DD'>Talk to {name}</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:14px;letter-spacing:.14em;color:#C9A86A;margin-top:4px'>UP TO: {st.session_state.chapter}</div></div>", unsafe_allow_html=True)
+        st.caption(f"{ch['caption']} • {ch['role']} • Up to: {st.session_state.chapter}")
+    st.caption("Demo — characters answer in character, up to the chapter you have read. Don't share passwords or sensitive personal info.")
+    # INPUT AT TOP - sticky, form so Enter sends, chips fill it. Chat is BELOW.
+    st.markdown('<div class="ask-top">', unsafe_allow_html=True)
+    st.markdown(f"<div style='font-family:Arial;font-weight:800;font-size:16px;padding:0 0 6px'>Ask {name} something…</div>", unsafe_allow_html=True)
+    with st.form(key=f"ask_{name}", clear_on_submit=True):
+        qcol, bcol = st.columns([4, 1])
+        with qcol:
+            prompt = st.text_input(f"Ask {name} something...", key=f"q_{name}", label_visibility="collapsed", placeholder=f"Ask {name} something...")
+        with bcol:
+            send = st.form_submit_button("Send →", use_container_width=True, type="primary")
+    # Suggestion chips - plain buttons OUTSIDE the form (form_submit_button outside a form crashes)
+    _chips = ["Help me prepare", "Reframe my thinking", "Explore options"]
+    _cc = st.columns(3)
+    _chip_send = None
+    for _i, _c in enumerate(_chips):
+        with _cc[_i]:
+            if st.button(_c, key=f"chip_{name}_{_i}", use_container_width=True):
+                _chip_send = _c
+    st.markdown('</div>', unsafe_allow_html=True)
+    st.caption(ch["opener"])
+    if _chip_send:
+        prompt = _chip_send; send = True
+    if send and prompt:
+        hist = st.session_state.histories[name]
+        hist.append(("user", prompt))
+        with st.spinner(f"{name} is thinking..."):
+            reply, model = ask_character(name, hist, st.session_state.chapter)
+        hist.append(("assistant", reply))
+        log_insight(name, prompt, reply, st.session_state.chapter, model)
+        st.rerun()
+    # Chat UNDER the Ask box
+    hist=st.session_state.histories[name]
+    for role,txt in hist:
+        with st.chat_message(role, avatar="👤" if role=="user" else "💬"):
+            st.markdown(txt)
+    if st.button("🗑️ Clear this character's chat"):
+        st.session_state.histories[name]=[]; st.rerun()
+    # Switcher UNDERNEATH chat - character first, chat second, switcher last
+    st.divider()
+    st.markdown("### Talk to someone else")
+    st.caption("Finished here? Tap to switch — your chat is kept.")
+    sw_cols=st.columns(5)
+    for i,n in enumerate(CHARACTERS):
+        with sw_cols[i]:
+            if st.button(n, key=f"sw_{n}", use_container_width=True, type="primary" if n==name else "secondary"):
+                st.session_state.character=n; st.rerun()
