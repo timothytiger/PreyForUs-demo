@@ -1,0 +1,18 @@
+VOICE + PORTRAIT SETUP — add to Idiot's Guide Step 4
+
+PORTRAIT (5 mins, £0):
+1. Get / generate a fictional portrait of Anna. Do NOT use a real person's photo.
+2. Name it exactly anna.jpg
+3. Put it in the same folder as app.py and upload it to GitHub with the rest.
+4. It shows at the top, 200px wide. If you don't have one yet, the app still works — it just shows text.
+
+VOICE (10 mins, ~2p per reply):
+1. Go to platform.openai.com → Sign up / log in → Billing → Add $5 (same as Anthropic, pay-as-you-go).
+2. API Keys → Create Key → copy it (starts sk-...).
+3. In Streamlit → your app → Settings → Secrets → ADD a second line under the Anthropic one:
+   OPENAI_API_KEY = "sk-paste-your-openai-key-here"
+4. Redeploy. Each Anna reply now has a 🔊 Hear Anna button. Click it to hear her read that reply.
+5. Voice used: nova (warm female). To change it, in app.py change voice="nova" to alloy / shimmer / echo / fable / onyx.
+6. Replies are capped at 2-4 sentences so voice stays fast + cheap. If you want longer replies, change max_tokens=300 in app.py — but voice will cost more and feel slower.
+
+If voice button does not show: you did not add OPENAI_API_KEY in Secrets, or you did not redeploy. Chat still works without voice.
