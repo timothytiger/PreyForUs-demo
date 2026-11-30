@@ -264,13 +264,13 @@ else:
             prompt = st.text_input(f"Ask {name} something...", key=f"q_{name}", label_visibility="collapsed", placeholder=f"Ask {name} something...")
         with bcol:
             send = st.form_submit_button("Send →", use_container_width=True, type="primary")
-    # Suggestion chips - tap to send straight away
+    # Suggestion chips - plain buttons OUTSIDE the form (form_submit_button outside a form crashes)
     _chips = ["Help me prepare", "Reframe my thinking", "Explore options"]
     _cc = st.columns(3)
     _chip_send = None
     for _i, _c in enumerate(_chips):
         with _cc[_i]:
-            if st.form_submit_button(_c, key=f"chip_{name}_{_i}", use_container_width=True):
+            if st.button(_c, key=f"chip_{name}_{_i}", use_container_width=True):
                 _chip_send = _c
     st.markdown('</div>', unsafe_allow_html=True)
     st.caption(ch["opener"])
