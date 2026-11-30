@@ -10,7 +10,7 @@ st.set_page_config(page_title="Prey for Us — Talk to the characters", page_ico
 st.markdown("""<style>
 :root{--ink:#12110F;--paper:#EDE8DD;--gold:#C9A86A;--mist:rgba(18,17,15,.72)}
 html,body,[data-testid="stAppViewContainer"]{background:#12110F;color:#EDE8DD}
-.block-container{max-width:1000px;padding:0 0 3rem 0;background:#12110F}
+.block-container{max-width:1000px;padding:72px 0 3rem 0;background:#12110F}
 h1,h2,h3{font-family:Arial, Helvetica, sans-serif!important;color:#EDE8DD!important;font-weight:800!important;letter-spacing:.02em}
 p,li,label,span{font-family:Arial, Helvetica, sans-serif;color:#EDE8DD}
 /* Photos: full-bleed, no rounded cartoon corners, thin gold rule underneath */
@@ -35,6 +35,19 @@ img{border-radius:0!important;filter:saturate(.92) contrast(1.04) brightness(.96
   .block-container{padding-left:0!important;padding-right:0!important}
   h1{font-size:1.9rem!important}
   .stButton>button{font-size:1.2rem!important;min-height:64px!important;padding:1.1rem 1rem!important}
+}
+
+/* ALIGNMENT FIX - stop Streamlit top bar clipping Talk to / PREY FOR US header */
+header[data-testid="stHeader"]{background:#12110F!important}
+[data-testid="stToolbar"]{top:12px!important}
+[data-testid="stAppViewContainer"]{padding-top:0!important}
+/* Home buttons: left-aligned like preview, not centred */
+.stButton>button{text-align:left!important;justify-content:flex-start!important;padding-left:22px!important}
+/* Chat header: no clipping, portrait + title aligned top */
+.chat-head{display:flex;gap:16px;align-items:flex-start}
+@media (max-width:640px){
+  .block-container{padding-top:64px!important}
+  .stButton>button{text-align:left!important}
 }
 </style>""", unsafe_allow_html=True)
 
@@ -156,7 +169,7 @@ with st.sidebar:
 
 # --- HOME ---
 if st.session_state.page=="home":
-    st.markdown("<div style='padding:28px 18px 18px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:34px;letter-spacing:.12em;color:#EDE8DD'>PREY FOR US</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:15px;letter-spacing:.18em;color:#C9A86A;margin-top:6px'>TALK TO THE CHARACTERS &nbsp;—&nbsp; TONBRIDGE</div></div>", unsafe_allow_html=True)
+    st.markdown("<div style='padding:8px 18px 18px;margin-top:8px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:34px;letter-spacing:.12em;color:#EDE8DD'>PREY FOR US</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:15px;letter-spacing:.18em;color:#C9A86A;margin-top:6px'>TALK TO THE CHARACTERS &nbsp;—&nbsp; TONBRIDGE</div></div>", unsafe_allow_html=True)
     st.caption("Prey for Us — interactive character demo • Pick someone. Ask them anything. Switch anytime.")
     _g = _img_b64("group.jpg")
     if _g:
@@ -183,7 +196,7 @@ if st.session_state.page=="home":
 # --- CHAT ---
 else:
     name=st.session_state.character; ch=CHARACTERS[name]
-    c1,c2=st.columns([1,4])
+    c1,c2=st.columns([1,4], gap='medium')
     with c1:
         if os.path.exists(ch["file"]): st.image(ch["file"], width=90)
     with c2:
