@@ -137,6 +137,17 @@ div[data-baseweb="popover"], div[data-baseweb="popover"] *, div[data-baseweb="me
 [role="option"]:hover{background:#EDE8DD!important; color:#12110F!important}
 
 </style>""", unsafe_allow_html=True)
+st.markdown("""<style>
+
+/* ASK INPUT READABLE - was white text on light input */
+[data-testid="stTextInput"] input, [data-testid="stTextInput"] textarea, input[type="text"], textarea{
+  background:#1A1815!important; background-color:#1A1815!important; color:#FFFFFF!important; -webkit-text-fill-color:#FFFFFF!important; caret-color:#FFFFFF!important; border:1px solid #6B5D4F!important;
+}
+[data-testid="stTextInput"] input::placeholder, input::placeholder, textarea::placeholder{
+  color:#B8B0A0!important; -webkit-text-fill-color:#B8B0A0!important; opacity:1!important;
+}
+
+</style>""", unsafe_allow_html=True)
 import base64 as _b64
 def _img_b64(path):
     try:
