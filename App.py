@@ -66,6 +66,25 @@ header[data-testid="stHeader"]{background:#12110F!important}
 @media (max-width:640px){
   .home-hero img{min-height:46vh!important}
 }
+
+/* NO WHITE BACKGROUND + LEFT MARGIN */
+[data-testid="stAppViewContainer"], [data-testid="stMain"], .block-container, [data-testid="stChatMessage"], [data-testid="stChatMessageContent"]{
+  background:#12110F!important; color:#EDE8DD!important;
+}
+.block-container{padding-left:28px!important; padding-right:28px!important; margin-left:0!important}
+[data-testid="stChatMessage"]{padding-left:4px!important; border-bottom:1px solid rgba(201,168,106,.25)!important}
+[data-testid="stChatMessage"] *, [data-testid="stChatMessageContent"] *{color:#EDE8DD!important; background:transparent!important}
+/* Chat input bar - was white in Streamlit default */
+[data-testid="stChatFloatingInputContainer"], [data-testid="stChatInput"], .stChatInput, [data-testid="stBottom"]{
+  background:#12110F!important; color:#EDE8DD!important;
+}
+[data-testid="stChatInput"] textarea, .stChatInput textarea{background:#1E2A22!important; color:#EDE8DD!important; border:1px solid #C9A86A!important; border-radius:8px!important}
+[data-testid="stChatInput"] textarea::placeholder{color:rgba(237,232,221,.6)!important}
+/* Kill any remaining white cards */
+[data-testid="stVerticalBlock"] > div{background:transparent!important}
+@media (max-width:640px){
+  .block-container{padding-left:18px!important; padding-right:18px!important}
+}
 </style>""", unsafe_allow_html=True)
 
 import base64 as _b64
@@ -217,16 +236,8 @@ else:
     with c1:
         if os.path.exists(ch["file"]): st.image(ch["file"], width=90)
     with c2:
-        st.markdown(f"<div style='padding:18px 0 14px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:28px;color:#EDE8DD'>Talk to {name}</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:14px;letter-spacing:.14em;color:#C9A86A;margin-top:4px'>UP TO: {st.session_state.chapter}</div></div>", unsafe_allow_html=True)
+        st.markdown(f"<div style='padding:18px 0 14px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:28px;font-weight:800;color:#EDE8DD'>Talk to {name}</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:14px;letter-spacing:.14em;color:#C9A86A;margin-top:4px'>UP TO: {st.session_state.chapter}</div></div>", unsafe_allow_html=True)
         st.caption(f"{ch['caption']} • {ch['role']} • Up to: {st.session_state.chapter}")
-    # Switcher in chat room
-    st.markdown("### Talk to someone else")
-    st.caption("On mobile these stack below — on desktop they sit as the right-hand column. Tap to switch, your chat is kept.")
-    sw_cols=st.columns(5)
-    for i,n in enumerate(CHARACTERS):
-        with sw_cols[i]:
-            if st.button(n, key=f"sw_{n}", use_container_width=True, type="primary" if n==name else "secondary"):
-                st.session_state.character=n; st.rerun()
     st.caption("Demo — characters answer in character, up to the chapter you have read. Don't share passwords or sensitive personal info.")
     st.caption(ch["opener"])
     hist=st.session_state.histories[name]
@@ -246,3 +257,12 @@ else:
         log_insight(name, prompt, reply, st.session_state.chapter, model)
     if st.button("🗑️ Clear this character's chat"):
         st.session_state.histories[name]=[]; st.rerun()
+    # Switcher UNDERNEATH chat - character first, chat second, switcher last
+    st.divider()
+    st.markdown("### Talk to someone else")
+    st.caption("Finished here? Tap to switch — your chat is kept.")
+    sw_cols=st.columns(5)
+    for i,n in enumerate(CHARACTERS):
+        with sw_cols[i]:
+            if st.button(n, key=f"sw_{n}", use_container_width=True, type="primary" if n==name else "secondary"):
+                st.session_state.character=n; st.rerun()
