@@ -49,6 +49,23 @@ header[data-testid="stHeader"]{background:#12110F!important}
   .block-container{padding-top:64px!important}
   .stButton>button{text-align:left!important}
 }
+
+/* READABILITY FIX - investor info box was pale-on-pale */
+[data-testid="stAlert"], .stAlert, div[role="alert"]{
+  background:#EDE8DD!important; color:#12110F!important; border:1px solid #C9A86A!important; border-radius:8px!important;
+}
+[data-testid="stAlert"] *, .stAlert *, div[role="alert"] *{
+  color:#12110F!important; font-family:Arial, Helvetica, sans-serif!important; font-size:15px!important; line-height:1.5!important;
+}
+[data-testid="stAlert"] a, .stAlert a{color:#12110F!important; text-decoration:underline!important}
+
+/* FULL-WIDTH HOME - group photo fills width, no narrow centred column */
+.block-container{max-width:100%!important;padding-left:0!important;padding-right:0!important}
+.home-hero{width:100%!important;max-width:100%!important;margin:0!important;padding:0!important}
+.home-hero img{width:100%!important;height:auto!important;min-height:58vh!important;object-fit:cover!important;display:block}
+@media (max-width:640px){
+  .home-hero img{min-height:46vh!important}
+}
 </style>""", unsafe_allow_html=True)
 
 import base64 as _b64
@@ -173,9 +190,9 @@ if st.session_state.page=="home":
     st.caption("Prey for Us — interactive character demo • Pick someone. Ask them anything. Switch anytime.")
     _g = _img_b64("group.jpg")
     if _g:
-        _btns = "".join([f'<a href="?char={n}" style="position:absolute;left:{x}%;top:{y}%;transform:translate(-50%,-50%);background:rgba(20,28,22,.92);color:#F5EBD3;border:2px solid #C9A86A;border-radius:999px;padding:8px 12px;font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:13px;white-space:nowrap;text-decoration:none;z-index:10;box-shadow:0 4px 12px rgba(0,0,0,.5)">Talk to {n}</a>' for n,x,y in HOME_OVERLAY])
-        st.markdown(f'<div style="position:relative;width:100%"><img src="data:image/jpeg;base64,{_g}" style="width:100%;display:block" />{_btns}</div>', unsafe_allow_html=True)
-        st.caption("Tonbridge Old Ballroom — the pilot. Left to right: Anna, Lisa, Sebastian, Abi, Mick.")
+        _btns = "".join([f'<a href="?char={n}" target="_self" style="position:absolute;left:{x}%;top:{y}%;transform:translate(-50%,-50%);background:rgba(20,28,22,.92);color:#F5EBD3;border:2px solid #C9A86A;border-radius:999px;padding:8px 12px;font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:13px;white-space:nowrap;text-decoration:none;z-index:10;box-shadow:0 4px 12px rgba(0,0,0,.5)">Talk to {n}</a>' for n,x,y in HOME_OVERLAY])
+        st.markdown(f'<div class="home-hero" style="position:relative;width:100%"><img src="data:image/jpeg;base64,{_g}" style="width:100%;display:block" />{_btns}</div>', unsafe_allow_html=True)
+        st.markdown("<div style='padding:8px 18px 0'>Tonbridge Old Ballroom", unsafe_allow_html=True) if False else st.caption("Tonbridge Old Ballroom — the pilot. Left to right: Anna, Lisa, Sebastian, Abi, Mick.")
     else:
         st.caption("Group photo not found (group.jpg).")
     st.markdown("### Who do you want to talk to?")
@@ -212,8 +229,9 @@ else:
                 st.session_state.character=n; st.rerun()
     if not st.session_state.accepted:
         with st.container(border=True):
-            st.markdown("### 👋 Hi — this is a demo")
+            st.markdown("### 👋 Hi — this is a demo — tick below to unlock chat")
             st.write("This is a demo for Prey for Us. Characters answer in character, up to the chapter you've read. Don't share passwords or sensitive personal info.")
+            st.caption("👉 Tick the box, tap Start chatting, then the question box appears below. It stays in this same window.")
             acc=st.checkbox("I understand this is a demo and I accept the terms", value=False)
             if st.button("Start chatting →", type="primary", disabled=not acc):
                 st.session_state.accepted=True; st.rerun()
@@ -223,6 +241,7 @@ else:
     for role,txt in hist:
         with st.chat_message(role, avatar="👤" if role=="user" else "💬"):
             st.markdown(txt)
+    st.markdown(f"<div style='font-family:Arial;font-weight:800;font-size:16px;padding:12px 0 4px'>Ask {name} something… — type below</div>", unsafe_allow_html=True)
     prompt=st.chat_input(f"Ask {name} something...")
     if prompt:
         hist.append(("user",prompt))
