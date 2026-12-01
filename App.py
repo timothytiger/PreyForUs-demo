@@ -342,9 +342,9 @@ if st.session_state.page=="home":
     # FEATURED VIDEO - Anna's first video reply (anna_pasture.mp4). If file missing, section hides itself.
     if os.path.exists("anna_pasture.mp4"):
         st.markdown("### Watch Anna — 12 seconds")
-        st.caption("Pasture is about choice. This is Anna speaking — video reply, not just text.")
+        st.caption("Meet Anna Ballard")
         st.markdown(_anna_video_html("anna_pasture.mp4", 360), unsafe_allow_html=True)
-        st.caption("Video replies are the premium tier — first reply from each character is video, the rest are text / audio. This keeps costs down if thousands chat in one day.")
+
     st.markdown("### Who do you want to talk to?")
     # HOME = group photo IS the menu + full-width stylised buttons (not cards, not blue pills)
     # Mobile: photo on top, buttons stack full-width. Desktop: same, max-width 1100 centred.
@@ -380,7 +380,7 @@ else:
     if name == "Anna" and os.path.exists("anna_pasture.mp4"):
         with st.expander("▶ Watch Anna — “Pasture is about choice” (12 sec video)", expanded=True):
             st.markdown(_anna_video_html("anna_pasture.mp4", 340), unsafe_allow_html=True)
-            st.caption("Anna’s first video reply. More video replies are coming — for now, chat below in text / voice. Video is the premium tier, so it stays affordable at scale.")
+            st.caption("Meet Anna Ballard")
     # CHAT MODE - Written or Voice
     _mode = st.radio("How do you want to chat?", ["Written chat", "Voice chat"], horizontal=True, key=f"mode_{name}", label_visibility="collapsed")
     if _mode == "Voice chat":
