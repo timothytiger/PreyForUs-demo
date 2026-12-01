@@ -10,7 +10,7 @@ st.set_page_config(page_title="Prey for Us — Talk to the characters", page_ico
 st.markdown("""<style>
 :root{--ink:#12110F;--paper:#EDE8DD;--gold:#C9A86A;--mist:rgba(18,17,15,.72)}
 html,body,[data-testid="stAppViewContainer"]{background:#12110F;color:#EDE8DD}
-.block-container{max-width:1000px;padding:72px 0 3rem 0;background:#12110F}
+.block-container{max-width:1000px;padding:8px 0 3rem 0;background:#12110F}
 h1,h2,h3{font-family:Arial, Helvetica, sans-serif!important;color:#EDE8DD!important;font-weight:800!important;letter-spacing:.02em}
 p,li,label,span{font-family:Arial, Helvetica, sans-serif;color:#EDE8DD}
 /* Photos: full-bleed, no rounded cartoon corners, thin gold rule underneath */
@@ -46,7 +46,7 @@ header[data-testid="stHeader"]{background:#12110F!important}
 /* Chat header: no clipping, portrait + title aligned top */
 .chat-head{display:flex;gap:16px;align-items:flex-start}
 @media (max-width:640px){
-  .block-container{padding-top:64px!important}
+  .block-container{padding-top:8px!important}
   .stButton>button{text-align:left!important}
 }
 
@@ -148,6 +148,19 @@ st.markdown("""<style>
 }
 
 </style>""", unsafe_allow_html=True)
+st.markdown("""<style>
+
+/* TOP MARGIN REMOVED - content moves up, no big black gap */
+[data-testid="stAppViewContainer"], [data-testid="stMain"]{padding-top:0!important;margin-top:0!important}
+.block-container{padding-top:8px!important;margin-top:0!important}
+header[data-testid="stHeader"]{height:2.2rem!important;min-height:2.2rem!important;background:#12110F!important}
+[data-testid="stToolbar"]{top:2px!important}
+@media (max-width:640px){
+  .block-container{padding-top:6px!important}
+  header[data-testid="stHeader"]{height:2rem!important;min-height:2rem!important}
+}
+
+</style>""", unsafe_allow_html=True)
 import base64 as _b64
 def _img_b64(path):
     try:
@@ -167,11 +180,11 @@ def load_bible(fname, fallback):
     return fallback
 
 CHARACTERS = {
- "Anna": {"file":"anna.jpg","caption":"Anna Ballard","role":"MP for Tonbridge • Pasture partnerships","tag":"Calm admin. 'It is about choice.'","opener":"Hello. I'm Anna — MP for Tonbridge. I lead Pasture partnerships. Ask me about Pasture, Willowdene, the work.","bible": load_bible("anna-bible.md","Anna, MP for Tonbridge, leads Pasture. Opt-in, consented in life, witnessed like organ donation, NHS pathway.")},
- "Lisa": {"file":"lisa.jpg","caption":"Lisa","role":"Willowdene • Protecting her dad Rob","tag":"Watchful. 'Who signed this?'","opener":"Hi. I'm Lisa. I know Willowdene inside out — the warm room, the forms, the cold nights. Ask me what I've actually seen.","bible": load_bible("lisa-bible.md","Lisa, North Tonbridge, daughter of Rob. Practical, watchful, protective.")},
- "Abi": {"file":"abi.jpg","caption":"Abi","role":"Notebook • Noticing everything","tag":"'I wrote it down.'","opener":"Hi! I'm Abi. I've got my notebook. I notice three things in a new place so it doesn't feel so big. What do you want to ask?","bible": load_bible("abi-bible.md","Abi, young, notebook + glitter pen, notices everything. Keep chat safe, kind, age-appropriate, no adult/graphic detail.")},
- "Sebastian": {"file":"sebastian.jpg","caption":"Sebastian","role":"Runs Humeat • Pasture","tag":"'Believe in it loudly.'","opener":"Hello! Sebastian here — Humeat, Pasture, all of it. Come and see what we're building. It's about community, good food, everybody wins.","bible": load_bible("sebastian-bible.md","Sebastian runs Humeat. Warm, charismatic, believes in Pasture loudly.")},
- "Mick": {"file":"mick.jpg","caption":"Mick","role":"Community Support • Willowdene / Pasture","tag":"'I just know she wasn't cold.'","opener":"Alright? I'm Mick. Door duty, night shifts, sheep watching — I've seen a bit of it all. Ask me anything, I'll tell it straight.","bible": load_bible("mick-bible.md","Mick, Community Support, Willowdene/Pasture, kind, loyal, plain-spoken.")},
+ "Anna": {"file":"anna.jpg","caption":"Anna Ballard","role":"Tonbridge MP & Pasture Partnerships","tag":"Calm admin. 'It is about choice.'","opener":"Hello. I'm Anna — MP for Tonbridge. I lead Pasture partnerships. Ask me about Pasture, Willowdene, the work.","bible": load_bible("anna-bible.md","Anna, MP for Tonbridge, leads Pasture. Opt-in, consented in life, witnessed like organ donation, NHS pathway.")},
+ "Lisa": {"file":"lisa.jpg","caption":"Lisa","role":"Willowdene matriarch","tag":"Watchful. 'Who signed this?'","opener":"Hi. I'm Lisa. I know Willowdene inside out — the warm room, the forms, the cold nights. Ask me what I've actually seen.","bible": load_bible("lisa-bible.md","Lisa, North Tonbridge, daughter of Rob. Practical, watchful, protective.")},
+ "Abi": {"file":"abi.jpg","caption":"Abi","role":"9 year old notetaker","tag":"'I wrote it down.'","opener":"Hi! I'm Abi. I've got my notebook. I notice three things in a new place so it doesn't feel so big. What do you want to ask?","bible": load_bible("abi-bible.md","Abi, young, notebook + glitter pen, notices everything. Keep chat safe, kind, age-appropriate, no adult/graphic detail.")},
+ "Sebastian": {"file":"sebastian.jpg","caption":"Sebastian","role":"owner of Humeat","tag":"'Believe in it loudly.'","opener":"Hello! Sebastian here — Humeat, Pasture, all of it. Come and see what we're building. It's about community, good food, everybody wins.","bible": load_bible("sebastian-bible.md","Sebastian runs Humeat. Warm, charismatic, believes in Pasture loudly.")},
+ "Mick": {"file":"mick.jpg","caption":"Mick","role":"man of many talents","tag":"'I just know she wasn't cold.'","opener":"Alright? I'm Mick. Door duty, night shifts, sheep watching — I've seen a bit of it all. Ask me anything, I'll tell it straight.","bible": load_bible("mick-bible.md","Mick, Community Support, Willowdene/Pasture, kind, loyal, plain-spoken.")},
 }
 
 # --- API / Insight ---
@@ -295,21 +308,17 @@ with st.sidebar:
 
 # --- HOME ---
 if st.session_state.page=="home":
-    st.markdown("<div style='padding:8px 18px 18px;margin-top:8px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:34px;letter-spacing:.12em;color:#EDE8DD'>PREY FOR US</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:15px;letter-spacing:.18em;color:#C9A86A;margin-top:6px'>TALK TO THE CHARACTERS &nbsp;—&nbsp; TONBRIDGE</div></div>", unsafe_allow_html=True)
-    st.caption("Prey for Us — interactive character demo • Pick someone. Ask them anything. Switch anytime.")
+    st.markdown("<div style='padding:8px 18px 18px;margin-top:8px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:34px;letter-spacing:.12em;color:#EDE8DD'>PREY FOR US</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:15px;letter-spacing:.18em;color:#C9A86A;margin-top:6px'>Interactive character demo</div></div>", unsafe_allow_html=True)
     _g = _img_b64("group.jpg")
     if _g:
-        _btns = "".join([f'<a href="?char={n}" target="_self" style="position:absolute;left:{x}%;top:{y}%;transform:translate(-50%,-50%);background:rgba(20,28,22,.92);color:#F5EBD3;border:2px solid #C9A86A;border-radius:999px;padding:8px 12px;font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:13px;white-space:nowrap;text-decoration:none;z-index:10;box-shadow:0 4px 12px rgba(0,0,0,.5)">Talk to {n}</a>' for n,x,y in HOME_OVERLAY])
-        st.markdown(f'<div class="home-hero" style="position:relative;width:100%"><img src="data:image/jpeg;base64,{_g}" style="width:100%;display:block" />{_btns}</div>', unsafe_allow_html=True)
+        # No overlay pills on the photo - they overlapped on mobile. Photo is clean, buttons below are the menu.
+        st.markdown(f'<div class="home-hero" style="width:100%"><img src="data:image/jpeg;base64,{_g}" style="width:100%;display:block" /></div>', unsafe_allow_html=True)
         st.caption("Tonbridge Old Ballroom — the pilot. Left to right: Anna, Lisa, Sebastian, Abi, Mick.")
     else:
         st.caption("Group photo not found (group.jpg).")
     st.markdown("### Who do you want to talk to?")
-    st.caption("Each character has their own bible from the book — their own memory, voice, and what they will / won't say.")
     # HOME = group photo IS the menu + full-width stylised buttons (not cards, not blue pills)
     # Mobile: photo on top, buttons stack full-width. Desktop: same, max-width 1100 centred.
-    st.markdown("### Tap a name below to start chatting.")
-    st.caption("Each one remembers what they know — and what they don't.")
     for name,ch in CHARACTERS.items():
         # Full-width forest button: Name — role — arrow. CSS in header styles it.
         if st.button(f"Talk to {name}  —  {ch['role']}  →", key=f"home_{name}", use_container_width=True):
@@ -329,16 +338,59 @@ else:
         st.markdown(f"<div style='padding:18px 0 14px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:28px;font-weight:800;color:#EDE8DD'>Talk to {name}</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:14px;letter-spacing:.14em;color:#C9A86A;margin-top:4px'>UP TO: {st.session_state.chapter}</div></div>", unsafe_allow_html=True)
         st.caption(f"{ch['caption']} • {ch['role']} • Up to: {st.session_state.chapter}")
     st.caption("Demo — characters answer in character, up to the chapter you have read. Don't share passwords or sensitive personal info.")
+    # CHAT MODE - Written or Voice
+    _mode = st.radio("How do you want to chat?", ["Written chat", "Voice chat"], horizontal=True, key=f"mode_{name}", label_visibility="collapsed")
+    if _mode == "Voice chat":
+        st.markdown(f"<div style='font-family:Arial;font-weight:800;font-size:16px;padding:6px 0'>Talk to {name} — tap the mic, ask out loud, {name} answers back speaking</div>", unsafe_allow_html=True)
+        if not hasattr(st, "audio_input"):
+            st.caption("Voice chat needs a newer Streamlit — update requirements.txt to streamlit>=1.37, then reboot.")
+            _mic = None
+        else:
+            _mic = st.audio_input(f"Tap to record your question for {name}", key=f"mic_{name}")
+        if _mic is not None:
+            import hashlib as _hl
+            _bytes = _mic.getvalue()
+            _hid = _hl.md5(_bytes).hexdigest()
+            if st.session_state.get(f"voice_done_{name}") != _hid:
+                st.session_state[f"voice_done_{name}"] = _hid
+                with st.spinner(f"Listening… then {name} is thinking…"):
+                    _q = ""
+                    try:
+                        import openai as _oai2, io as _io
+                        _c2 = _oai2.OpenAI(api_key=OPENAI_KEY)
+                        _tr = _c2.audio.transcriptions.create(model="whisper-1", file=(_mic.name or "question.wav", _io.BytesIO(_bytes)))
+                        _q = (_tr.text or "").strip()
+                    except Exception:
+                        _q = ""
+                    if _q:
+                        _hist2 = st.session_state.histories[name]
+                        _hist2.append(("user", _q))
+                        _reply2, _model2 = ask_character(name, _hist2, st.session_state.chapter)
+                        _hist2.append(("assistant", _reply2))
+                        log_insight(name, _q, _reply2, st.session_state.chapter, _model2)
+                        _aud2 = hear_reply(_reply2, name)
+                        if _aud2:
+                            st.session_state[f"voice_audio_{name}"] = _aud2
+                        st.rerun()
+                    else:
+                        st.caption("Didn't catch that — tap the mic and try again.")
+        _va = st.session_state.get(f"voice_audio_{name}")
+        if _va:
+            st.audio(_va, format="audio/mp3", autoplay=True)
+            st.caption(f"That's {name} speaking — tap the mic to ask again.")
     # INPUT AT TOP - sticky, form so Enter sends, chips fill it. Chat is BELOW.
-    st.markdown('<div class="ask-top">', unsafe_allow_html=True)
-    st.markdown(f"<div style='font-family:Arial;font-weight:800;font-size:16px;padding:0 0 6px'>Ask {name} something…</div>", unsafe_allow_html=True)
-    with st.form(key=f"ask_{name}", clear_on_submit=True):
-        qcol, bcol = st.columns([4, 1])
-        with qcol:
-            prompt = st.text_input(f"Ask {name} something...", key=f"q_{name}", label_visibility="collapsed", placeholder=f"Ask {name} something...")
-        with bcol:
-            send = st.form_submit_button("Send →", use_container_width=True, type="primary")
+    if _mode == "Written chat":
+        st.markdown('<div class="ask-top">', unsafe_allow_html=True)
+        st.markdown(f"<div style='font-family:Arial;font-weight:800;font-size:16px;padding:0 0 6px'>Ask {name}</div>", unsafe_allow_html=True)
+        with st.form(key=f"ask_{name}", clear_on_submit=True):
+            qcol, bcol = st.columns([4, 1])
+            with qcol:
+                prompt = st.text_input(f"Ask {name}", key=f"q_{name}", label_visibility="collapsed", placeholder=f"Ask {name}")
+            with bcol:
+                send = st.form_submit_button("Send →", use_container_width=True, type="primary")
     st.markdown('</div>', unsafe_allow_html=True)
+    if _mode != "Written chat":
+        send = False; prompt = ""
     # Chips + opener removed to make space - input is at top, newest reply directly below it
     if send and prompt:
         hist = st.session_state.histories[name]
@@ -357,8 +409,6 @@ else:
         for role,txt in _pair:
             with st.chat_message(role, avatar="👤" if role=="user" else "💬"):
                 st.markdown(txt)
-    if hist:
-        st.caption("Newest first — latest reply is at the top, just under the Ask box.")
     # HEAR REPLY - voice back
     _last_asst = None
     for _r,_tx in reversed(hist):
