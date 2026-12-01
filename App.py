@@ -1,6 +1,7 @@
 
 import os, json, re, datetime
 import streamlit as st
+import re
 
 st.set_page_config(page_title="Prey for Us — Talk to the characters", page_icon="💬", layout="wide")
 
@@ -237,7 +238,8 @@ def ask_character(name, history, chapter):
 CHARACTER BIBLE:\n{ch['bible']}\n\n{SHARED_WORLD}\n
 KNOWLEDGE LIMIT: You only know up to '{chapter}'. You do NOT know anything from later chapters after that. If asked about later events, say you don't know yet, in character. Do not invent later plot. Do not leak later chapters.
 BOUNDARIES: No medical/legal advice - give care prompt + signpost. No graphic/gore detail - flowchart level only. No death as persuasion. Never say 'As an AI...'. Never share other readers' conversations. For Abi: keep everything safe, kind, age-appropriate, no adult/sexual/graphic content, deflect adult topics gently.
-Ask ONE gentle follow-up at the end, in character."""
+Ask ONE gentle follow-up at the end, in character.
+STYLE - NO NARRATIVE, NO STAGE DIRECTIONS: Reply ONLY with words the character actually says out loud. Never write what the character does, thinks, feels, or how they move - no *leaning in*, *smiling*, *pausing*, *sighing*, *looking down*, no [bracketed actions], no (parenthetical actions), no 'she says softly', no scene-setting like 'The room goes quiet'. No asterisks for actions. No narration before/after the spoken reply. If you are tempted to describe an action, just say the words instead. This applies to voice AND text - the TTS reads everything, so anything that is not spoken words will be read aloud."""
     client=anthropic.Anthropic(api_key=ANTHROPIC_KEY)
     msgs=[{"role":"user" if r=="user" else "assistant","content":t} for r,t in history[-12:]]
     # model fallback
@@ -245,6 +247,11 @@ Ask ONE gentle follow-up at the end, in character."""
         try:
             resp=client.messages.create(model=m,max_tokens=600,system=system,messages=msgs)
             txt="".join([b.text for b in resp.content if getattr(b,"type","")=="text"])
+            # Strip any stage directions that slipped through (*leaning in*, [smiles], etc)
+            txt=re.sub(r"\*[^*\n]{1,80}\*", "", txt)
+            txt=re.sub(r"\[[^\]\n]{1,80}\]", "", txt)
+            txt=re.sub(r"\([^)\n]{1,80}\)", "", txt) if False else txt  # keep normal (parentheses) in speech - don't strip those
+            txt=re.sub(r"\n{3,}", "\n\n", txt).strip()
             return txt, m
         except Exception as e:
             last=str(e); continue
@@ -268,7 +275,10 @@ def hear_reply(text, name):
         import openai as _oai
         _client = _oai.OpenAI(api_key=OPENAI_KEY)
         _voice, _speed = VOICES.get(name, ("nova", 0.95))
-        _resp = _client.audio.speech.create(model="tts-1", voice=_voice, input=text[:1000], speed=_speed)
+        import re as _re
+        _clean = _re.sub(r"\*[^*\n]{1,80}\*", "", text)
+        _clean = _re.sub(r"\[[^\]\n]{1,80}\]", "", _clean).strip()
+        _resp = _client.audio.speech.create(model="tts-1", voice=_voice, input=_clean[:1000], speed=_speed)
         return _resp.content
     except Exception:
         return None
@@ -330,10 +340,16 @@ if st.session_state.page=="home":
 
 # --- CHAT ---
 else:
+    # ANCHOR AT TOP - Streamlit keeps scroll position from Home, so user landed mid-face. Force to top.
+    try:
+        import streamlit.components.v1 as _comp
+        _comp.html("<script>window.parent.scrollTo({top:0,behavior:'instant'});window.scrollTo(0,0);document.documentElement.scrollTop=0;</script>", height=0)
+    except Exception:
+        pass
     name=st.session_state.character; ch=CHARACTERS[name]
     c1,c2=st.columns([1,4], gap='medium')
     with c1:
-        if os.path.exists(ch["file"]): st.image(ch["file"], width=90)
+        if os.path.exists(ch["file"]): st.image(ch["file"], width=90, use_container_width=False)  # full portrait, not cropped
     with c2:
         st.markdown(f"<div style='padding:18px 0 14px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:28px;font-weight:800;color:#EDE8DD'>Talk to {name}</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:14px;letter-spacing:.14em;color:#C9A86A;margin-top:4px'>UP TO: {st.session_state.chapter}</div></div>", unsafe_allow_html=True)
         st.caption(f"{ch['caption']} • {ch['role']} • Up to: {st.session_state.chapter}")
