@@ -168,6 +168,18 @@ def _img_b64(path):
         return _b64.b64encode(open(path,'rb').read()).decode()
     except Exception:
         return ""
+
+def _anna_video_html(path="anna_pasture.mp4", max_width=360):
+    """Constrained portrait video - stops 9:16 video filling the whole screen."""
+    try:
+        import base64 as _b64v
+        _data = _b64v.b64encode(open(path,'rb').read()).decode()
+        return f"""<div style="display:flex;justify-content:center;margin:8px 0 12px">
+<div style="width:100%;max-width:{max_width}px;background:#000;border:1px solid rgba(201,168,106,.5)">
+<video controls playsinline style="display:block;width:100%;height:auto;max-height:560px;object-fit:contain;background:#000" src="data:video/mp4;base64,{_data}"></video>
+</div></div>"""
+    except Exception:
+        return ""
 # Centralised: button centre = character chest centre. Anna nudged right, Lisa moved right to avoid overlap.
 HOME_OVERLAY = [("Anna", 24, 52), ("Lisa", 38, 52), ("Sebastian", 52, 52), ("Abi", 68, 58), ("Mick", 86, 52)]
 CHAPTERS = ["Murder on the dance floor","Back of a fag packet","Baby steps","The pilot","Anna & Sebastian","Feeling the burn","The Smiley Girl","The dividends","Willowdene","Batch 1","High Street presence","The silver army","Five cheeses","Occupancy","The stock cupboard","Batch 2 invitation","New neighbours","Coffee break","Summer stay","The volunteer","Comfort credits","The Pasture","Custodian household","Barriers","Discretionary","First refusal","Ledger","Win, win, win","The sister","Basement room B","The useful ones","The funnel","The refurb","Ruby's moving day","Building ranks","The other funnel","Best night of my life","The morning after","Robyn's mum's house","Looping","Chloe's job","Vector","Daniel","Jen and Li","The counter","Tipping point","The other building","Winter warmth","Off the record","Off script","Empty bungalow","Hey AIMEE","Embers","Epilogue: everybody wins"]
@@ -331,7 +343,7 @@ if st.session_state.page=="home":
     if os.path.exists("anna_pasture.mp4"):
         st.markdown("### Watch Anna — 12 seconds")
         st.caption("Pasture is about choice. This is Anna speaking — video reply, not just text.")
-        st.video("anna_pasture.mp4")
+        st.markdown(_anna_video_html("anna_pasture.mp4", 360), unsafe_allow_html=True)
         st.caption("Video replies are the premium tier — first reply from each character is video, the rest are text / audio. This keeps costs down if thousands chat in one day.")
     st.markdown("### Who do you want to talk to?")
     # HOME = group photo IS the menu + full-width stylised buttons (not cards, not blue pills)
@@ -367,7 +379,7 @@ else:
     # ANNA VIDEO - first video reply. Only Anna has one so far. Shows above the Ask box.
     if name == "Anna" and os.path.exists("anna_pasture.mp4"):
         with st.expander("▶ Watch Anna — “Pasture is about choice” (12 sec video)", expanded=True):
-            st.video("anna_pasture.mp4")
+            st.markdown(_anna_video_html("anna_pasture.mp4", 340), unsafe_allow_html=True)
             st.caption("Anna’s first video reply. More video replies are coming — for now, chat below in text / voice. Video is the premium tier, so it stays affordable at scale.")
     # CHAT MODE - Written or Voice
     _mode = st.radio("How do you want to chat?", ["Written chat", "Voice chat"], horizontal=True, key=f"mode_{name}", label_visibility="collapsed")
