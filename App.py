@@ -327,6 +327,12 @@ if st.session_state.page=="home":
         st.caption("Tonbridge Old Ballroom — the pilot. Left to right: Anna, Lisa, Sebastian, Abi, Mick.")
     else:
         st.caption("Group photo not found (group.jpg).")
+    # FEATURED VIDEO - Anna's first video reply (anna_pasture.mp4). If file missing, section hides itself.
+    if os.path.exists("anna_pasture.mp4"):
+        st.markdown("### Watch Anna — 12 seconds")
+        st.caption("Pasture is about choice. This is Anna speaking — video reply, not just text.")
+        st.video("anna_pasture.mp4")
+        st.caption("Video replies are the premium tier — first reply from each character is video, the rest are text / audio. This keeps costs down if thousands chat in one day.")
     st.markdown("### Who do you want to talk to?")
     # HOME = group photo IS the menu + full-width stylised buttons (not cards, not blue pills)
     # Mobile: photo on top, buttons stack full-width. Desktop: same, max-width 1100 centred.
@@ -358,6 +364,11 @@ else:
         st.markdown(f"<div style='padding:18px 0 14px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:28px;font-weight:800;color:#EDE8DD'>Talk to {name}</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:14px;letter-spacing:.14em;color:#C9A86A;margin-top:4px'>UP TO: {st.session_state.chapter}</div></div>", unsafe_allow_html=True)
         st.caption(f"{ch['caption']} • {ch['role']} • Up to: {st.session_state.chapter}")
     st.caption("Demo — characters answer in character, up to the chapter you have read. Don't share passwords or sensitive personal info.")
+    # ANNA VIDEO - first video reply. Only Anna has one so far. Shows above the Ask box.
+    if name == "Anna" and os.path.exists("anna_pasture.mp4"):
+        with st.expander("▶ Watch Anna — “Pasture is about choice” (12 sec video)", expanded=True):
+            st.video("anna_pasture.mp4")
+            st.caption("Anna’s first video reply. More video replies are coming — for now, chat below in text / voice. Video is the premium tier, so it stays affordable at scale.")
     # CHAT MODE - Written or Voice
     _mode = st.radio("How do you want to chat?", ["Written chat", "Voice chat"], horizontal=True, key=f"mode_{name}", label_visibility="collapsed")
     if _mode == "Voice chat":
