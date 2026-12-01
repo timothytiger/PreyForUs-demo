@@ -209,10 +209,11 @@ def topics_for(q):
         if kw in ql: out.append(label)
     return out or ["General"]
 
-def log_insight(character, q, a, chapter, model):
+def log_insight(character, q, a, chapter, model, mode="text"):
     import urllib.request
-    gist = re.sub(r"\S+@\S+|https?://\S+|\d{4,}","", q)[:80]
-    row={"ts":datetime.datetime.now().isoformat(timespec="seconds"),"character":character,"chapter":chapter,"topics":topics_for(q),"gist":gist,"user_words":len(q.split()),"anna_words":len(a.split()),"model":model,"reviewed":False}
+    question = re.sub(r"\S+@\S+|https?://\S+","", q)  # FULL user question - no 80-char cut, emails/links still stripped
+    reply_text = re.sub(r"\S+@\S+|https?://\S+","", a)  # FULL reply
+    row={"date":datetime.datetime.now().isoformat(timespec="seconds"),"character":character,"chapter":chapter,"topics":topics_for(q),"question":question,"user_words":len(q.split()),"anna_words":len(a.split()),"model":model,"reviewed":False,"mode":mode,"reply_text":reply_text}
     try:
         with open(INSIGHT_FILE,"a",encoding="utf-8") as f: f.write(json.dumps(row)+"\n")
     except Exception: pass
@@ -347,6 +348,9 @@ else:
     except Exception:
         pass
     name=st.session_state.character; ch=CHARACTERS[name]
+    # HOME BUTTON - TOP: sidebar is hidden behind the ☰ menu on mobile, so Home must also live in the main chat view
+    if st.button("←  🏠  Home — all characters", key="home_top_chat", use_container_width=True):
+        st.session_state.page="home"; st.rerun()
     c1,c2=st.columns([1,4], gap='medium')
     with c1:
         if os.path.exists(ch["file"]): st.image(ch["file"], width=90, use_container_width=False)  # full portrait, not cropped
@@ -383,7 +387,7 @@ else:
                         _hist2.append(("user", _q))
                         _reply2, _model2 = ask_character(name, _hist2, st.session_state.chapter)
                         _hist2.append(("assistant", _reply2))
-                        log_insight(name, _q, _reply2, st.session_state.chapter, _model2)
+                        log_insight(name, _q, _reply2, st.session_state.chapter, _model2, mode="voice")
                         _aud2 = hear_reply(_reply2, name)
                         if _aud2:
                             st.session_state[f"voice_audio_{name}"] = _aud2
@@ -414,7 +418,7 @@ else:
         with st.spinner(f"{name} is thinking..."):
             reply, model = ask_character(name, hist, st.session_state.chapter)
         hist.append(("assistant", reply))
-        log_insight(name, prompt, reply, st.session_state.chapter, model)
+        log_insight(name, prompt, reply, st.session_state.chapter, model, mode="text")
         st.rerun()
     # Chat UNDER the Ask box - NEWEST FIRST, so latest reply is right under the input, never off-screen
     hist=st.session_state.histories[name]
@@ -448,3 +452,6 @@ else:
         with sw_cols[i]:
             if st.button(n, key=f"sw_{n}", use_container_width=True, type="primary" if n==name else "secondary"):
                 st.session_state.character=n; st.rerun()
+    st.markdown("")
+    if st.button("←  🏠  Home — all characters", key="home_bottom_chat", use_container_width=True):
+        st.session_state.page="home"; st.rerun()
