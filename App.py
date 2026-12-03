@@ -350,6 +350,16 @@ def hear_reply(text, name):
     except Exception:
         return None
 
+
+# LINK-BUTTON - real <a> navigation, not st.button. Browser loads ?char=X#page_top_anchor at the top.
+# st.button + rerun preserves scroll depth; a link with a hash does not.
+def _char_link(name, label):
+    _t = st.session_state.get("nav_nonce", 0) + 1
+    return f'<a href="?char={name}&t={_t}#page_top_anchor" style="display:block;background:transparent;color:#EDE8DD;border:1px solid rgba(237,232,221,.55);padding:1rem 1.1rem 1rem 22px;font-family:Arial,Helvetica,sans-serif;font-size:1.15rem;letter-spacing:.04em;text-align:left;text-decoration:none;margin-bottom:8px">{label}</a>'
+def _home_link(label="←  🏠  Home — all characters"):
+    _t = st.session_state.get("nav_nonce", 0) + 1
+    return f'<a href="?page=home&t={_t}#page_top_anchor" style="display:block;background:transparent;color:#EDE8DD;border:1px solid rgba(237,232,221,.55);padding:1rem 1.1rem 1rem 22px;font-family:Arial,Helvetica,sans-serif;font-size:1.15rem;letter-spacing:.04em;text-align:left;text-decoration:none;margin-bottom:8px">{label}</a>'
+
 # --- State ---
 if "page" not in st.session_state: st.session_state.page="home"
 if "character" not in st.session_state: st.session_state.character="Anna"
@@ -360,9 +370,16 @@ if "histories" not in st.session_state: st.session_state.histories={k:[] for k i
 if "chapter" not in st.session_state: st.session_state.chapter="The sister"
 try:
     _qc = st.query_params.get("char", "")
+    _qp = st.query_params.get("page", "")
     if _qc in CHARACTERS:
         st.session_state.character = _qc
         st.session_state.page = "chat"
+        st.session_state.nav_nonce += 1
+        st.query_params.clear()
+        st.rerun()
+    elif _qp == "home":
+        st.session_state.page = "home"
+        st.session_state.nav_nonce += 1
         st.query_params.clear()
         st.rerun()
 except Exception:
@@ -375,8 +392,7 @@ except Exception:
 with st.sidebar:
     st.markdown("### Prey for Us")
     st.caption("Interactive character demo")
-    if st.button("🏠 Home — all characters", use_container_width=True):
-        st.session_state.page="home"; st.session_state.nav_nonce+=1; st.rerun()
+    st.markdown(_home_link("🏠 Home — all characters"), unsafe_allow_html=True)
     st.divider()
     st.markdown("### 📖 I've read up to...")
     st.session_state.chapter=st.selectbox("Chapter", options=CHAPTERS, index=CHAPTERS.index(st.session_state.chapter), label_visibility="collapsed")
@@ -389,12 +405,12 @@ with st.sidebar:
     st.divider()
     st.markdown("### 💬 Talk to...")
     for name in CHARACTERS:
-        if st.button(f"{name} — {CHARACTERS[name]['role'].split('•')[0].strip()}", key=f"nav_{name}", use_container_width=True):
-            st.session_state.character=name; st.session_state.page="chat"; st.session_state.nav_nonce+=1; st.rerun()
+        st.markdown(_char_link(name, f"{name} — {CHARACTERS[name]['role'].split('•')[0].strip()}"), unsafe_allow_html=True)
     st.divider()
 
 # --- HOME ---
 if st.session_state.page=="home":
+    st.markdown('<div id="page_top_anchor"></div>', unsafe_allow_html=True)
     # Top anchor FIRST - scroll_to needs this element to exist before it is called
     try:
         st.container(key="page_top_anchor")
@@ -426,9 +442,7 @@ if st.session_state.page=="home":
     # HOME = group photo IS the menu + full-width stylised buttons (not cards, not blue pills)
     # Mobile: photo on top, buttons stack full-width. Desktop: same, max-width 1100 centred.
     for name,ch in CHARACTERS.items():
-        # Full-width forest button: Name — role — arrow. CSS in header styles it.
-        if st.button(f"Talk to {name}  —  {ch['role']}  →", key=f"home_{name}", use_container_width=True):
-            st.session_state.character=name; st.session_state.page="chat"; st.session_state.nav_nonce+=1; st.rerun()
+        st.markdown(_char_link(name, f"Talk to {name}  —  {ch['role']}  →"), unsafe_allow_html=True)
     st.divider()
     st.markdown("### How it works")
     st.write("1. Pick a character above.  2. Pick how far you've read (sidebar, default: The sister).  3. Chat. Switch characters in the sidebar — your chats are kept separately.  4. Type your question — chat opens straight away.")
@@ -436,6 +450,7 @@ if st.session_state.page=="home":
 
 # --- CHAT ---
 else:
+    st.markdown('<div id="page_top_anchor"></div>', unsafe_allow_html=True)
     # ANCHOR - anchor element FIRST, then native scroll_to. Every nav bumps nav_nonce.
     try:
         st.container(key="page_top_anchor")
@@ -444,8 +459,7 @@ else:
     _force_top(st.session_state.get("nav_nonce", 0))
     name=st.session_state.character; ch=CHARACTERS[name]
     # HOME BUTTON - TOP: sidebar is hidden behind the ☰ menu on mobile, so Home must also live in the main chat view
-    if st.button("←  🏠  Home — all characters", key="home_top_chat", use_container_width=True):
-        st.session_state.page="home"; st.session_state.nav_nonce+=1; st.rerun()
+    st.markdown(_home_link(), unsafe_allow_html=True)
     # HEADER LAYOUT - [large uniform image | all text aligned right of it]
     # Left: 280px-tall uniform portrait. Visual = character photo. Imagination = same-size hedgehog.
     # Right: Talk to..., UP TO, caption, Demo line, Written/Voice - all aligned.
@@ -559,8 +573,6 @@ else:
     sw_cols=st.columns(5)
     for i,n in enumerate(CHARACTERS):
         with sw_cols[i]:
-            if st.button(n, key=f"sw_{n}", use_container_width=True, type="primary" if n==name else "secondary"):
-                st.session_state.character=n; st.session_state.page="chat"; st.session_state.nav_nonce+=1; st.rerun()
+            st.markdown(_char_link(n, n), unsafe_allow_html=True)
     st.markdown("")
-    if st.button("←  🏠  Home — all characters", key="home_bottom_chat", use_container_width=True):
-        st.session_state.page="home"; st.session_state.nav_nonce+=1; st.rerun()
+    st.markdown(_home_link(), unsafe_allow_html=True)
