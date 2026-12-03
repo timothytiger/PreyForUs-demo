@@ -158,6 +158,7 @@ header[data-testid="stHeader"]{height:2.2rem!important;min-height:2.2rem!importa
 [data-testid="stToolbar"]{top:2px!important}
 @media (max-width:640px){
   .block-container{padding-top:6px!important}
+  [data-testid="stSidebarNav"] a[href*="/Hop"]{display:none!important}
   header[data-testid="stHeader"]{height:2rem!important;min-height:2rem!important}
 }
 
@@ -349,10 +350,10 @@ def _nav_to_character(name):
     # DO NOT wrap switch_page in try/except: it navigates by raising a special
     # exception, and catching it cancels the switch (that is why the hop never fired).
     st.session_state._hop_target = ("chat", name)
-    st.switch_page("pages/_hop.py")
+    st.switch_page("pages/Hop.py")
 def _nav_to_home():
     st.session_state._hop_target = ("home", None)
-    st.switch_page("pages/_hop.py")
+    st.switch_page("pages/Hop.py")
 
 # --- State ---
 if "page" not in st.session_state: st.session_state.page="home"
