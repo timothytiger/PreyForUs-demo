@@ -202,9 +202,9 @@ def _force_top(nonce):
           }}catch(e){{}}
           try{{ window.parent.scrollTo(0,0); window.scrollTo(0,0); }}catch(e){{}}
           _tries++;
-          if(_tries<30) setTimeout(_top,100);
+          if(_tries<50) setTimeout(_top,100);
         }}
-        _top();
+        setTimeout(_top,400);
         </script>""", height=0, key=f"scroll_top_{nonce}")
     except Exception:
         pass
@@ -440,12 +440,12 @@ with st.sidebar:
 # --- HOME ---
 if st.session_state.page=="home":
     st.markdown('<div id="page_top_anchor"></div>', unsafe_allow_html=True)
-    # Top anchor FIRST - scroll_to needs this element to exist before it is called
+    # Anchor only at top - the actual scroll call is at the BOTTOM (see end of Home),
+    # so it runs after all content has rendered.
     try:
         st.container(key="page_top_anchor")
     except Exception:
         pass
-    _force_top(st.session_state.get("nav_nonce", 0))
     # TOP CHOICE - buttons sit at same level as title, on the right, no scrolling needed
     _ht, _hb1, _hb2 = st.columns([2, 1, 1])
     with _ht:
@@ -477,16 +477,18 @@ if st.session_state.page=="home":
     st.markdown("### How it works")
     st.write("1. Pick a character above.  2. Pick how far you've read (sidebar, default: The sister).  3. Chat. Switch characters in the sidebar — your chats are kept separately.  4. Type your question — chat opens straight away.")
     st.info("For investors: this is a prototype for talking to characters from the book. The Insight report collates anonymised reader questions — what people ask, which character, which chapter — no transcripts.")
+    # SCROLL - LAST thing on the page, so scroll_to + JS run after everything has rendered.
+    _force_top(st.session_state.get("nav_nonce", 0))
 
 # --- CHAT ---
 else:
     st.markdown('<div id="page_top_anchor"></div>', unsafe_allow_html=True)
-    # ANCHOR - anchor element FIRST, then native scroll_to. Every nav bumps nav_nonce.
+    # Anchor only at top - the actual scroll call is at the BOTTOM (see end of Chat),
+    # so it runs after all content has rendered.
     try:
         st.container(key="page_top_anchor")
     except Exception:
         pass
-    _force_top(st.session_state.get("nav_nonce", 0))
     name=st.session_state.character; ch=CHARACTERS[name]
     # HOME BUTTON - TOP: sidebar is hidden behind the ☰ menu on mobile, so Home must also live in the main chat view
     if st.button("←  🏠  Home — all characters", key="home_top_chat", use_container_width=True):
@@ -609,3 +611,6 @@ else:
     st.markdown("")
     if st.button("←  🏠  Home — all characters", key="home_bottom_chat", use_container_width=True):
         _nav_to_home()
+
+    # SCROLL - LAST thing on the page, so scroll_to + JS run after everything has rendered.
+    _force_top(st.session_state.get("nav_nonce", 0))
