@@ -343,9 +343,21 @@ def hear_reply(text, name):
 # Links did a full browser reload, which wiped visual_mode -> imagination kept resetting to Visual.
 # Scroll is fixed by _force_top polling below, not by link navigation.
 def _nav_to_character(name):
-    st.session_state.character=name; st.session_state.page="chat"; st.session_state.nav_nonce+=1; st.session_state.need_scroll_top=True; st.rerun()
+    # Real page navigation via hop: switch_page starts the new page at the TOP.
+    # st.rerun() preserves scroll depth - that is what kept landing users at the bottom.
+    # session_state survives switch_page, so visual_mode / chapter / histories survive.
+    st.session_state._hop_target = ("chat", name)
+    try:
+        st.switch_page("pages/_hop.py")
+    except Exception:
+        # Fallback if switch_page is unavailable: old rerun path
+        st.session_state.character=name; st.session_state.page="chat"; st.rerun()
 def _nav_to_home():
-    st.session_state.page="home"; st.session_state.nav_nonce+=1; st.session_state.need_scroll_top=True; st.rerun()
+    st.session_state._hop_target = ("home", None)
+    try:
+        st.switch_page("pages/_hop.py")
+    except Exception:
+        st.session_state.page="home"; st.rerun()
 
 # --- State ---
 if "page" not in st.session_state: st.session_state.page="home"
