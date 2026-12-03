@@ -171,15 +171,13 @@ def _img_b64(path):
 
 
 def _force_top(nonce):
-    """Polling scroll-to-top. Streamlit restores old scroll AFTER rerun, so a single scroll gets overwritten.
-    Polling every 100ms for 3s re-asserts top until restoration finishes. Only runs when a nav button set need_scroll_top."""
+    """Scroll to TOP anchor. Only when a nav button set need_scroll_top.
+    CRITICAL: does NOT create another container(key="page_top_anchor") - the only
+    anchor lives at the top of Home/Chat. A second one at the bottom made scroll_to
+    target the bottom element, landing every page at the bottom."""
     if not st.session_state.get("need_scroll_top", False):
         return
     st.session_state.need_scroll_top = False
-    try:
-        st.container(key="page_top_anchor")
-    except Exception:
-        pass
     try:
         if hasattr(st, "scroll_to"):
             st.scroll_to("page_top_anchor")
@@ -188,49 +186,21 @@ def _force_top(nonce):
     try:
         import streamlit.components.v1 as _comp
         _comp.html(f"""<script>
-        // poll-top:{nonce}
         var _tries=0;
         function _top(){{
           try{{
             var d=window.parent.document;
             var a=d.getElementById("page_top_anchor");
             if(a){{ try{{ a.scrollIntoView({{behavior:"instant",block:"start"}}); }}catch(e){{}} }}
-            ['[data-testid="stAppViewContainer"]','section[data-testid="stMain"]','[data-testid="stMain"]','main','body','html'].forEach(function(s){{
-              try{{ var el=d.querySelector(s); if(el) el.scrollTop=0; }}catch(e){{}}
-            }});
+            var c=d.querySelector('[data-testid="stAppViewContainer"]');
+            if(c) c.scrollTop=0;
             try{{ d.documentElement.scrollTop=0; d.body.scrollTop=0; }}catch(e){{}}
           }}catch(e){{}}
-          try{{ window.parent.scrollTo(0,0); window.scrollTo(0,0); }}catch(e){{}}
+          try{{ window.parent.scrollTo(0,0); }}catch(e){{}}
           _tries++;
           if(_tries<50) setTimeout(_top,100);
         }}
         setTimeout(_top,400);
-        </script>""", height=0, key=f"scroll_top_{nonce}")
-    except Exception:
-        pass
-    # Native scroll - this is the one that actually works on Streamlit Cloud
-    try:
-        if hasattr(st, "scroll_to"):
-            st.scroll_to("page_top_anchor")
-    except Exception:
-        pass
-    # Best-effort JS fallback (kept, but not relied on)
-    try:
-        import streamlit.components.v1 as _comp
-        _comp.html(f"""<script>
-        // top:{nonce}
-        function _top(){{
-          try{{ window.parent.location.hash="page_top_anchor"; }}catch(e){{}}
-          try{{ window.parent.scrollTo({{top:0,behavior:'instant'}}); }}catch(e){{}}
-          try{{ window.scrollTo(0,0); }}catch(e){{}}
-          var d=null; try{{ d=window.parent.document; }}catch(e){{}}
-          if(d){{
-            ['[data-testid="stAppViewContainer"]','section[data-testid="stMain"]','[data-testid="stMain"]','main','body','html'].forEach(function(s){{
-              try{{ var el=d.querySelector(s); if(el) el.scrollTop=0; }}catch(e){{}}
-            }});
-          }}
-        }}
-        _top(); setTimeout(_top,50); setTimeout(_top,200); setTimeout(_top,500);
         </script>""", height=0, key=f"scroll_top_{nonce}")
     except Exception:
         pass
