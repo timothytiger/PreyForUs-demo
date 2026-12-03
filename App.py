@@ -355,10 +355,10 @@ def hear_reply(text, name):
 # st.button + rerun preserves scroll depth; a link with a hash does not.
 def _char_link(name, label):
     _t = st.session_state.get("nav_nonce", 0) + 1
-    return f'<a href="?char={name}&t={_t}#page_top_anchor" style="display:block;background:transparent;color:#EDE8DD;border:1px solid rgba(237,232,221,.55);padding:1rem 1.1rem 1rem 22px;font-family:Arial,Helvetica,sans-serif;font-size:1.15rem;letter-spacing:.04em;text-align:left;text-decoration:none;margin-bottom:8px">{label}</a>'
+    return f'<a target="_self" href="?char={name}&t={_t}#page_top_anchor" style="display:block;background:transparent;color:#EDE8DD;border:1px solid rgba(237,232,221,.55);padding:1rem 1.1rem 1rem 22px;font-family:Arial,Helvetica,sans-serif;font-size:1.15rem;letter-spacing:.04em;text-align:left;text-decoration:none;margin-bottom:8px">{label}</a>'
 def _home_link(label="←  🏠  Home — all characters"):
     _t = st.session_state.get("nav_nonce", 0) + 1
-    return f'<a href="?page=home&t={_t}#page_top_anchor" style="display:block;background:transparent;color:#EDE8DD;border:1px solid rgba(237,232,221,.55);padding:1rem 1.1rem 1rem 22px;font-family:Arial,Helvetica,sans-serif;font-size:1.15rem;letter-spacing:.04em;text-align:left;text-decoration:none;margin-bottom:8px">{label}</a>'
+    return f'<a target="_self" href="?page=home&t={_t}#page_top_anchor" style="display:block;background:transparent;color:#EDE8DD;border:1px solid rgba(237,232,221,.55);padding:1rem 1.1rem 1rem 22px;font-family:Arial,Helvetica,sans-serif;font-size:1.15rem;letter-spacing:.04em;text-align:left;text-decoration:none;margin-bottom:8px">{label}</a>'
 
 # --- State ---
 if "page" not in st.session_state: st.session_state.page="home"
