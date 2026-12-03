@@ -313,9 +313,9 @@ try:
 except Exception:
     pass
 
-# SYNC - Home buttons and sidebar must share one setting. Pre-sync the radio value from visual_mode
-# before the sidebar widget is created, otherwise the stale radio overwrites the Home choice.
-st.session_state["visual_radio"] = "See the characters" if st.session_state.get("visual_mode","visual")=="visual" else "Keep them in my mind"
+# SYNC RULE - Never write to a widget key (visual_radio) after that widget exists - Streamlit raises
+# StreamlitWidgetAlreadyInstantiatedError. Single source of truth is visual_mode. Sidebar radio uses a
+# dynamic key tied to visual_mode, so a Home click creates a fresh radio with the right default.
 # --- Sidebar: always visible navigation + chapter ---
 with st.sidebar:
     st.markdown("### Prey for Us")
@@ -328,7 +328,7 @@ with st.sidebar:
     st.caption("Characters only know up to this chapter.")
     st.divider()
     st.markdown("### How do you want to meet them?")
-    _vm = st.radio("Show photos?", ["See the characters", "Keep them in my mind"], index=0 if st.session_state.visual_mode=="visual" else 1, key="visual_radio", label_visibility="collapsed")
+    _vm = st.radio("Show photos?", ["See the characters", "Keep them in my mind"], index=0 if st.session_state.visual_mode=="visual" else 1, key=f"visual_radio_{st.session_state.visual_mode}", label_visibility="collapsed")
     st.session_state.visual_mode = "visual" if _vm=="See the characters" else "imagination"
     st.caption("Imagination mode hides all photos and video — your mind stays in charge.")
     st.divider()
@@ -346,10 +346,10 @@ if st.session_state.page=="home":
         st.markdown("<div style='padding:8px 0 0'><div style='font-family:Arial, Helvetica, sans-serif;font-size:34px;letter-spacing:.12em;color:#EDE8DD'>PREY FOR US</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:15px;letter-spacing:.18em;color:#C9A86A;margin-top:6px'>Interactive character demo</div></div>", unsafe_allow_html=True)
     with _hb1:
         if st.button("See the characters →", key="home_visual_top", use_container_width=True):
-            st.session_state.visual_mode="visual"; st.session_state["visual_radio"]="See the characters"; st.rerun()
+            st.session_state.visual_mode="visual"; st.rerun()
     with _hb2:
         if st.button("Keep them in my mind →", key="home_imagination_top", use_container_width=True):
-            st.session_state.visual_mode="imagination"; st.session_state["visual_radio"]="Keep them in my mind"; st.rerun()
+            st.session_state.visual_mode="imagination"; st.rerun()
     st.markdown(f"<div style='font-family:Arial;font-size:13px;color:#EDE8DD;opacity:.85;padding:6px 0 10px;border-bottom:1px solid #C9A86A'>{'Visual: photos and video on.' if st.session_state.visual_mode=='visual' else 'Imagination: no photos, no video — just words.'} You can switch any time here or in the sidebar.</div>", unsafe_allow_html=True)
     # HOME HERO = cheese hedgehog (non-spoiler, no faces). Group photo is NOT shown on Home anymore.
     _g = _img_b64("cheese_hedgehog.jpg") or _img_b64("group.jpg")
@@ -359,11 +359,7 @@ if st.session_state.page=="home":
     else:
         st.caption("Home image not found (cheese_hedgehog.jpg).")
 
-    # FEATURED VIDEO - Anna's first video reply (anna_pasture.mp4). If file missing, section hides itself.
-    if st.session_state.visual_mode=="visual" and os.path.exists("anna_pasture.mp4"):
-        st.markdown("### Watch Anna — 12 seconds")
-        st.caption("Meet Anna Ballard")
-        st.markdown(_anna_video_html("anna_pasture.mp4", 360), unsafe_allow_html=True)
+    # No video on Home - Anna video lives only in Anna chat.
 
     st.markdown("### Who do you want to talk to?")
     # HOME = group photo IS the menu + full-width stylised buttons (not cards, not blue pills)
@@ -380,29 +376,43 @@ if st.session_state.page=="home":
 # --- CHAT ---
 else:
     # ANCHOR AT TOP - Streamlit keeps scroll position from Home, so user landed mid-face. Force to top.
+    # The script content includes the character name, so it changes on every navigation and re-executes.
+    # It retries for ~1s because Streamlit renders the chat after the first paint.
     try:
         import streamlit.components.v1 as _comp
-        _comp.html("<script>window.parent.scrollTo({top:0,behavior:'instant'});window.scrollTo(0,0);document.documentElement.scrollTop=0;</script>", height=0)
+        _name_for_anchor = st.session_state.character
+        _comp.html(f"""<script>
+        // anchor:{_name_for_anchor}
+        function _top(){{ try{{ window.parent.scrollTo({{top:0,behavior:'instant'}}); }}catch(e){{}} try{{ window.scrollTo(0,0); }}catch(e){{}} try{{ document.documentElement.scrollTop=0; document.body.scrollTop=0; }}catch(e){{}} }}
+        _top(); setTimeout(_top, 50); setTimeout(_top, 200); setTimeout(_top, 500); setTimeout(_top, 1000);
+        </script>""", height=0)
     except Exception:
         pass
     name=st.session_state.character; ch=CHARACTERS[name]
     # HOME BUTTON - TOP: sidebar is hidden behind the ☰ menu on mobile, so Home must also live in the main chat view
     if st.button("←  🏠  Home — all characters", key="home_top_chat", use_container_width=True):
         st.session_state.page="home"; st.rerun()
-    c1,c2=st.columns([1,4], gap='medium')
-    with c1:
-        if st.session_state.visual_mode=="visual" and os.path.exists(ch["file"]): st.image(ch["file"], width=90, use_container_width=False)  # full portrait, not cropped - hidden in Imagination mode
-    with c2:
-        st.markdown(f"<div style='padding:18px 0 14px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:28px;font-weight:800;color:#EDE8DD'>Talk to {name}</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:14px;letter-spacing:.14em;color:#C9A86A;margin-top:4px'>UP TO: {st.session_state.chapter}</div></div>", unsafe_allow_html=True)
+    # HEADER LAYOUT - [large uniform image | all text aligned right of it]
+    # Left: 280px-tall uniform portrait. Visual = character photo. Imagination = same-size hedgehog.
+    # Right: Talk to..., UP TO, caption, Demo line, Written/Voice - all aligned.
+    _header_img_file = ch["file"] if st.session_state.visual_mode=="visual" else "cheese_hedgehog.jpg"
+    _header_img_b64 = _img_b64(_header_img_file) or _img_b64("cheese_hedgehog.jpg")
+    _header_img_html = f'<img src="data:image/jpeg;base64,{_header_img_b64}" style="width:100%;height:280px;object-fit:cover;display:block;border-radius:6px" />' if _header_img_b64 else '<div style="width:100%;height:280px;background:#1A1A1A;border-radius:6px"></div>'
+    _hc1, _hc2 = st.columns([1, 2.1], gap="medium")
+    with _hc1:
+        st.markdown(_header_img_html, unsafe_allow_html=True)
+    with _hc2:
+        st.markdown(f"<div style='padding:2px 0 10px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:28px;font-weight:800;color:#EDE8DD'>Talk to {name}</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:14px;letter-spacing:.14em;color:#C9A86A;margin-top:4px'>UP TO: {st.session_state.chapter}</div></div>", unsafe_allow_html=True)
         st.caption(f"{ch['caption']} • {ch['role']} • Up to: {st.session_state.chapter}")
-    st.caption("Demo — characters answer in character, up to the chapter you have read. Don't share passwords or sensitive personal info.")
+        st.caption("Demo — characters answer in character, up to the chapter you have read. Don't share passwords or sensitive personal info.")
+        # Written / Voice lives here now, aligned with the text above, not under the photo
+        _mode = st.radio("How do you want to chat?", ["Written chat", "Voice chat"], horizontal=True, key=f"mode_{name}", label_visibility="collapsed")
     # ANNA VIDEO - first video reply. Only Anna has one so far. Shows above the Ask box.
     if name == "Anna" and st.session_state.visual_mode=="visual" and os.path.exists("anna_pasture.mp4"):
         with st.expander("▶ Watch Anna — “Pasture is about choice” (12 sec video)", expanded=True):
             st.markdown(_anna_video_html("anna_pasture.mp4", 340), unsafe_allow_html=True)
             st.caption("Meet Anna Ballard")
-    # CHAT MODE - Written or Voice
-    _mode = st.radio("How do you want to chat?", ["Written chat", "Voice chat"], horizontal=True, key=f"mode_{name}", label_visibility="collapsed")
+    # CHAT MODE is now in the header, next to the photo (see above) - _mode is already set.
     if _mode == "Voice chat":
         st.markdown(f"<div style='font-family:Arial;font-weight:800;font-size:16px;padding:6px 0'>Talk to {name} — tap the mic, ask out loud, {name} answers back speaking</div>", unsafe_allow_html=True)
         if not hasattr(st, "audio_input"):
