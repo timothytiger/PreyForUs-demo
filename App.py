@@ -180,6 +180,15 @@ def _anna_video_html(path="anna_pasture.mp4", max_width=360):
 </div></div>"""
     except Exception:
         return ""
+
+def _anna_video_slot_html(path="anna_pasture.mp4"):
+    """Anna video that fills the 280px left header slot exactly like a portrait - no duplicate face below."""
+    try:
+        import base64 as _b64v
+        _data = _b64v.b64encode(open(path,'rb').read()).decode()
+        return f"""<video autoplay muted loop playsinline controls style="display:block;width:100%;height:280px;object-fit:cover;border-radius:6px;background:#000" src="data:video/mp4;base64,{_data}"></video><div style="font-family:Arial;font-size:12px;color:#EDE8DD;opacity:.7;padding:4px 0 0">Watch Anna — “Pasture is about choice”</div>"""
+    except Exception:
+        return ""
 # Centralised: button centre = character chest centre. Anna nudged right, Lisa moved right to avoid overlap.
 HOME_OVERLAY = [("Anna", 24, 52), ("Lisa", 38, 52), ("Sebastian", 52, 52), ("Abi", 68, 58), ("Mick", 86, 52)]
 CHAPTERS = ["Murder on the dance floor","Back of a fag packet","Baby steps","The pilot","Anna & Sebastian","Feeling the burn","The Smiley Girl","The dividends","Willowdene","Batch 1","High Street presence","The silver army","Five cheeses","Occupancy","The stock cupboard","Batch 2 invitation","New neighbours","Coffee break","Summer stay","The volunteer","Comfort credits","The Pasture","Custodian household","Barriers","Discretionary","First refusal","Ledger","Win, win, win","The sister","Basement room B","The useful ones","The funnel","The refurb","Ruby's moving day","Building ranks","The other funnel","Best night of my life","The morning after","Robyn's mum's house","Looping","Chloe's job","Vector","Daniel","Jen and Li","The counter","Tipping point","The other building","Winter warmth","Off the record","Off script","Empty bungalow","Hey AIMEE","Embers","Epilogue: everybody wins"]
@@ -300,6 +309,7 @@ def hear_reply(text, name):
 if "page" not in st.session_state: st.session_state.page="home"
 if "character" not in st.session_state: st.session_state.character="Anna"
 if "visual_mode" not in st.session_state: st.session_state.visual_mode="visual"  # visual | imagination
+if "nav_nonce" not in st.session_state: st.session_state.nav_nonce=0
 if "accepted" not in st.session_state: st.session_state.accepted=True
 if "histories" not in st.session_state: st.session_state.histories={k:[] for k in CHARACTERS}
 if "chapter" not in st.session_state: st.session_state.chapter="The sister"
@@ -321,7 +331,7 @@ with st.sidebar:
     st.markdown("### Prey for Us")
     st.caption("Interactive character demo")
     if st.button("🏠 Home — all characters", use_container_width=True):
-        st.session_state.page="home"; st.rerun()
+        st.session_state.page="home"; st.session_state.nav_nonce+=1; st.rerun()
     st.divider()
     st.markdown("### 📖 I've read up to...")
     st.session_state.chapter=st.selectbox("Chapter", options=CHAPTERS, index=CHAPTERS.index(st.session_state.chapter), label_visibility="collapsed")
@@ -335,11 +345,21 @@ with st.sidebar:
     st.markdown("### 💬 Talk to...")
     for name in CHARACTERS:
         if st.button(f"{name} — {CHARACTERS[name]['role'].split('•')[0].strip()}", key=f"nav_{name}", use_container_width=True):
-            st.session_state.character=name; st.session_state.page="chat"; st.rerun()
+            st.session_state.character=name; st.session_state.page="chat"; st.session_state.nav_nonce+=1; st.rerun()
     st.divider()
 
 # --- HOME ---
 if st.session_state.page=="home":
+    try:
+        import streamlit.components.v1 as _comp_home
+        _nonce_home = st.session_state.get("nav_nonce", 0)
+        _comp_home.html(f"""<script>
+        // anchor:home:nonce:{_nonce_home}
+        function _topH(){{ try{{ window.parent.scrollTo({{top:0,behavior:'instant'}}); }}catch(e){{}} try{{ window.scrollTo(0,0); }}catch(e){{}} }}
+        _topH(); setTimeout(_topH, 50); setTimeout(_topH, 200); setTimeout(_topH, 500);
+        </script>""", height=0)
+    except Exception:
+        pass
     # TOP CHOICE - buttons sit at same level as title, on the right, no scrolling needed
     _ht, _hb1, _hb2 = st.columns([2, 1, 1])
     with _ht:
@@ -367,7 +387,7 @@ if st.session_state.page=="home":
     for name,ch in CHARACTERS.items():
         # Full-width forest button: Name — role — arrow. CSS in header styles it.
         if st.button(f"Talk to {name}  —  {ch['role']}  →", key=f"home_{name}", use_container_width=True):
-            st.session_state.character=name; st.session_state.page="chat"; st.rerun()
+            st.session_state.character=name; st.session_state.page="chat"; st.session_state.nav_nonce+=1; st.rerun()
     st.divider()
     st.markdown("### How it works")
     st.write("1. Pick a character above.  2. Pick how far you've read (sidebar, default: The sister).  3. Chat. Switch characters in the sidebar — your chats are kept separately.  4. Type your question — chat opens straight away.")
@@ -381,8 +401,9 @@ else:
     try:
         import streamlit.components.v1 as _comp
         _name_for_anchor = st.session_state.character
+        _nonce_for_anchor = st.session_state.get("nav_nonce", 0)
         _comp.html(f"""<script>
-        // anchor:{_name_for_anchor}
+        // anchor:{_name_for_anchor}:nonce:{_nonce_for_anchor}
         function _top(){{ try{{ window.parent.scrollTo({{top:0,behavior:'instant'}}); }}catch(e){{}} try{{ window.scrollTo(0,0); }}catch(e){{}} try{{ document.documentElement.scrollTop=0; document.body.scrollTop=0; }}catch(e){{}} }}
         _top(); setTimeout(_top, 50); setTimeout(_top, 200); setTimeout(_top, 500); setTimeout(_top, 1000);
         </script>""", height=0)
@@ -391,27 +412,29 @@ else:
     name=st.session_state.character; ch=CHARACTERS[name]
     # HOME BUTTON - TOP: sidebar is hidden behind the ☰ menu on mobile, so Home must also live in the main chat view
     if st.button("←  🏠  Home — all characters", key="home_top_chat", use_container_width=True):
-        st.session_state.page="home"; st.rerun()
+        st.session_state.page="home"; st.session_state.nav_nonce+=1; st.rerun()
     # HEADER LAYOUT - [large uniform image | all text aligned right of it]
     # Left: 280px-tall uniform portrait. Visual = character photo. Imagination = same-size hedgehog.
     # Right: Talk to..., UP TO, caption, Demo line, Written/Voice - all aligned.
     _header_img_file = ch["file"] if st.session_state.visual_mode=="visual" else "cheese_hedgehog.jpg"
     _header_img_b64 = _img_b64(_header_img_file) or _img_b64("cheese_hedgehog.jpg")
     _header_img_html = f'<img src="data:image/jpeg;base64,{_header_img_b64}" style="width:100%;height:280px;object-fit:cover;display:block;border-radius:6px" />' if _header_img_b64 else '<div style="width:100%;height:280px;background:#1A1A1A;border-radius:6px"></div>'
+    # ANNA: video IS the left slot (Visual mode only). No static portrait + video duplicate.
+    # Imagination mode: hedgehog in the same slot, no video - same as everyone else.
+    _is_anna_video = (name=="Anna" and st.session_state.visual_mode=="visual" and os.path.exists("anna_pasture.mp4"))
     _hc1, _hc2 = st.columns([1, 2.1], gap="medium")
     with _hc1:
-        st.markdown(_header_img_html, unsafe_allow_html=True)
+        if _is_anna_video:
+            st.markdown(_anna_video_slot_html("anna_pasture.mp4"), unsafe_allow_html=True)
+        else:
+            st.markdown(_header_img_html, unsafe_allow_html=True)
     with _hc2:
         st.markdown(f"<div style='padding:2px 0 10px;border-bottom:1px solid #C9A86A'><div style='font-family:Arial, Helvetica, sans-serif;font-size:28px;font-weight:800;color:#EDE8DD'>Talk to {name}</div><div style='font-family:Arial, Helvetica, sans-serif;font-size:14px;letter-spacing:.14em;color:#C9A86A;margin-top:4px'>UP TO: {st.session_state.chapter}</div></div>", unsafe_allow_html=True)
         st.caption(f"{ch['caption']} • {ch['role']} • Up to: {st.session_state.chapter}")
         st.caption("Demo — characters answer in character, up to the chapter you have read. Don't share passwords or sensitive personal info.")
         # Written / Voice lives here now, aligned with the text above, not under the photo
         _mode = st.radio("How do you want to chat?", ["Written chat", "Voice chat"], horizontal=True, key=f"mode_{name}", label_visibility="collapsed")
-    # ANNA VIDEO - first video reply. Only Anna has one so far. Shows above the Ask box.
-    if name == "Anna" and st.session_state.visual_mode=="visual" and os.path.exists("anna_pasture.mp4"):
-        with st.expander("▶ Watch Anna — “Pasture is about choice” (12 sec video)", expanded=True):
-            st.markdown(_anna_video_html("anna_pasture.mp4", 340), unsafe_allow_html=True)
-            st.caption("Meet Anna Ballard")
+    # Anna video is in the left header slot now - no duplicate below.
     # CHAT MODE is now in the header, next to the photo (see above) - _mode is already set.
     if _mode == "Voice chat":
         st.markdown(f"<div style='font-family:Arial;font-weight:800;font-size:16px;padding:6px 0'>Talk to {name} — tap the mic, ask out loud, {name} answers back speaking</div>", unsafe_allow_html=True)
@@ -507,4 +530,4 @@ else:
                 st.session_state.character=n; st.rerun()
     st.markdown("")
     if st.button("←  🏠  Home — all characters", key="home_bottom_chat", use_container_width=True):
-        st.session_state.page="home"; st.rerun()
+        st.session_state.page="home"; st.session_state.nav_nonce+=1; st.rerun()
