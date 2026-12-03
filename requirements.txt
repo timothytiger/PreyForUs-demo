@@ -1,4 +1,5 @@
-streamlit>=1.37
+streamlit>=1.39
 anthropic
 python-dotenv
 openai
+streamlit-javascript

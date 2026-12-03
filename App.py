@@ -171,37 +171,27 @@ def _img_b64(path):
 
 
 def _force_top(nonce):
-    """Scroll to TOP anchor. Only when a nav button set need_scroll_top.
-    CRITICAL: does NOT create another container(key="page_top_anchor") - the only
-    anchor lives at the top of Home/Chat. A second one at the bottom made scroll_to
-    target the bottom element, landing every page at the bottom."""
+    """Scroll to top on nav. Only when a nav button set need_scroll_top.
+    Why this version: st.scroll_to needs Streamlit>=1.39 (requirements said >=1.37, so it may
+    have been silently skipped), and components.html JS runs in a sandboxed iframe that cannot
+    touch the parent page on Streamlit Cloud. streamlit-javascript runs JS in the MAIN window,
+    so window.scrollTo actually moves the page. Falls back to st.scroll_to if the package is missing."""
     if not st.session_state.get("need_scroll_top", False):
         return
     st.session_state.need_scroll_top = False
+    # 1. Main-window JS - the one that can actually scroll Streamlit Cloud
+    try:
+        from streamlit_javascript import st_javascript
+        st_javascript(
+            """(function(){ try{ window.scrollTo(0,0); document.documentElement.scrollTop=0; document.body.scrollTop=0; var c=document.querySelector('[data-testid="stAppViewContainer"]'); if(c) c.scrollTop=0; var a=document.getElementById("page_top_anchor"); if(a) a.scrollIntoView({behavior:"instant",block:"start"}); return "top"; }catch(e){ return "err:"+e; } })()""",
+            key=f"js_scroll_top_{nonce}",
+        )
+    except Exception:
+        pass
+    # 2. Native scroll_to (needs Streamlit>=1.39)
     try:
         if hasattr(st, "scroll_to"):
             st.scroll_to("page_top_anchor")
-    except Exception:
-        pass
-    try:
-        import streamlit.components.v1 as _comp
-        _comp.html(f"""<script>
-        var _tries=0;
-        function _top(){{
-          try{{
-            var d=window.parent.document;
-            var a=d.getElementById("page_top_anchor");
-            if(a){{ try{{ a.scrollIntoView({{behavior:"instant",block:"start"}}); }}catch(e){{}} }}
-            var c=d.querySelector('[data-testid="stAppViewContainer"]');
-            if(c) c.scrollTop=0;
-            try{{ d.documentElement.scrollTop=0; d.body.scrollTop=0; }}catch(e){{}}
-          }}catch(e){{}}
-          try{{ window.parent.scrollTo(0,0); }}catch(e){{}}
-          _tries++;
-          if(_tries<50) setTimeout(_top,100);
-        }}
-        setTimeout(_top,400);
-        </script>""", height=0, key=f"scroll_top_{nonce}")
     except Exception:
         pass
 
