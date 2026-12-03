@@ -171,13 +171,41 @@ def _img_b64(path):
 
 
 def _force_top(nonce):
-    """Native Streamlit scroll to top - JS from an iframe is blocked on Cloud, so use st.scroll_to.
-    The anchor container (key=page_top_anchor) is rendered FIRST at the top of Home and Chat,
-    then this scrolls to it. JS is kept only as a best-effort fallback."""
-    # Anchor must exist before scroll_to is called - rendered by caller before _force_top,
-    # but also render it here so _force_top works even if caller forgot.
+    """Polling scroll-to-top. Streamlit restores old scroll AFTER rerun, so a single scroll gets overwritten.
+    Polling every 100ms for 3s re-asserts top until restoration finishes. Only runs when a nav button set need_scroll_top."""
+    if not st.session_state.get("need_scroll_top", False):
+        return
+    st.session_state.need_scroll_top = False
     try:
         st.container(key="page_top_anchor")
+    except Exception:
+        pass
+    try:
+        if hasattr(st, "scroll_to"):
+            st.scroll_to("page_top_anchor")
+    except Exception:
+        pass
+    try:
+        import streamlit.components.v1 as _comp
+        _comp.html(f"""<script>
+        // poll-top:{nonce}
+        var _tries=0;
+        function _top(){{
+          try{{
+            var d=window.parent.document;
+            var a=d.getElementById("page_top_anchor");
+            if(a){{ try{{ a.scrollIntoView({{behavior:"instant",block:"start"}}); }}catch(e){{}} }}
+            ['[data-testid="stAppViewContainer"]','section[data-testid="stMain"]','[data-testid="stMain"]','main','body','html'].forEach(function(s){{
+              try{{ var el=d.querySelector(s); if(el) el.scrollTop=0; }}catch(e){{}}
+            }});
+            try{{ d.documentElement.scrollTop=0; d.body.scrollTop=0; }}catch(e){{}}
+          }}catch(e){{}}
+          try{{ window.parent.scrollTo(0,0); window.scrollTo(0,0); }}catch(e){{}}
+          _tries++;
+          if(_tries<30) setTimeout(_top,100);
+        }}
+        _top();
+        </script>""", height=0, key=f"scroll_top_{nonce}")
     except Exception:
         pass
     # Native scroll - this is the one that actually works on Streamlit Cloud
@@ -351,14 +379,13 @@ def hear_reply(text, name):
         return None
 
 
-# LINK-BUTTON - real <a> navigation, not st.button. Browser loads ?char=X#page_top_anchor at the top.
-# st.button + rerun preserves scroll depth; a link with a hash does not.
-def _char_link(name, label):
-    _t = st.session_state.get("nav_nonce", 0) + 1
-    return f'<a target="_self" href="?char={name}&t={_t}#page_top_anchor" style="display:block;background:transparent;color:#EDE8DD;border:1px solid rgba(237,232,221,.55);padding:1rem 1.1rem 1rem 22px;font-family:Arial,Helvetica,sans-serif;font-size:1.15rem;letter-spacing:.04em;text-align:left;text-decoration:none;margin-bottom:8px">{label}</a>'
-def _home_link(label="←  🏠  Home — all characters"):
-    _t = st.session_state.get("nav_nonce", 0) + 1
-    return f'<a target="_self" href="?page=home&t={_t}#page_top_anchor" style="display:block;background:transparent;color:#EDE8DD;border:1px solid rgba(237,232,221,.55);padding:1rem 1.1rem 1rem 22px;font-family:Arial,Helvetica,sans-serif;font-size:1.15rem;letter-spacing:.04em;text-align:left;text-decoration:none;margin-bottom:8px">{label}</a>'
+# NAV BUTTONS - back to st.button (fast, keeps session_state: visual_mode, chapter, chat histories).
+# Links did a full browser reload, which wiped visual_mode -> imagination kept resetting to Visual.
+# Scroll is fixed by _force_top polling below, not by link navigation.
+def _nav_to_character(name):
+    st.session_state.character=name; st.session_state.page="chat"; st.session_state.nav_nonce+=1; st.session_state.need_scroll_top=True; st.rerun()
+def _nav_to_home():
+    st.session_state.page="home"; st.session_state.nav_nonce+=1; st.session_state.need_scroll_top=True; st.rerun()
 
 # --- State ---
 if "page" not in st.session_state: st.session_state.page="home"
@@ -392,7 +419,8 @@ except Exception:
 with st.sidebar:
     st.markdown("### Prey for Us")
     st.caption("Interactive character demo")
-    st.markdown(_home_link("🏠 Home — all characters"), unsafe_allow_html=True)
+    if st.button("🏠 Home — all characters", use_container_width=True):
+        _nav_to_home()
     st.divider()
     st.markdown("### 📖 I've read up to...")
     st.session_state.chapter=st.selectbox("Chapter", options=CHAPTERS, index=CHAPTERS.index(st.session_state.chapter), label_visibility="collapsed")
@@ -405,7 +433,8 @@ with st.sidebar:
     st.divider()
     st.markdown("### 💬 Talk to...")
     for name in CHARACTERS:
-        st.markdown(_char_link(name, f"{name} — {CHARACTERS[name]['role'].split('•')[0].strip()}"), unsafe_allow_html=True)
+        if st.button(f"{name} — {CHARACTERS[name]['role'].split('•')[0].strip()}", key=f"nav_{name}", use_container_width=True):
+            _nav_to_character(name)
     st.divider()
 
 # --- HOME ---
@@ -442,7 +471,8 @@ if st.session_state.page=="home":
     # HOME = group photo IS the menu + full-width stylised buttons (not cards, not blue pills)
     # Mobile: photo on top, buttons stack full-width. Desktop: same, max-width 1100 centred.
     for name,ch in CHARACTERS.items():
-        st.markdown(_char_link(name, f"Talk to {name}  —  {ch['role']}  →"), unsafe_allow_html=True)
+        if st.button(f"Talk to {name}  —  {ch['role']}  →", key=f"home_{name}", use_container_width=True):
+            _nav_to_character(name)
     st.divider()
     st.markdown("### How it works")
     st.write("1. Pick a character above.  2. Pick how far you've read (sidebar, default: The sister).  3. Chat. Switch characters in the sidebar — your chats are kept separately.  4. Type your question — chat opens straight away.")
@@ -459,7 +489,8 @@ else:
     _force_top(st.session_state.get("nav_nonce", 0))
     name=st.session_state.character; ch=CHARACTERS[name]
     # HOME BUTTON - TOP: sidebar is hidden behind the ☰ menu on mobile, so Home must also live in the main chat view
-    st.markdown(_home_link(), unsafe_allow_html=True)
+    if st.button("←  🏠  Home — all characters", key="home_top_chat", use_container_width=True):
+        _nav_to_home()
     # HEADER LAYOUT - [large uniform image | all text aligned right of it]
     # Left: 280px-tall uniform portrait. Visual = character photo. Imagination = same-size hedgehog.
     # Right: Talk to..., UP TO, caption, Demo line, Written/Voice - all aligned.
@@ -573,6 +604,8 @@ else:
     sw_cols=st.columns(5)
     for i,n in enumerate(CHARACTERS):
         with sw_cols[i]:
-            st.markdown(_char_link(n, n), unsafe_allow_html=True)
+            if st.button(n, key=f"sw_{n}", use_container_width=True, type="primary" if n==name else "secondary"):
+                _nav_to_character(n)
     st.markdown("")
-    st.markdown(_home_link(), unsafe_allow_html=True)
+    if st.button("←  🏠  Home — all characters", key="home_bottom_chat", use_container_width=True):
+        _nav_to_home()
