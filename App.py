@@ -171,25 +171,38 @@ def _img_b64(path):
 
 
 def _force_top(nonce):
-    """Scroll to top. Targets every container Streamlit actually scrolls, with retries.
-    key=nonce forces a fresh iframe on every navigation, so Lisa->Sebastian re-fires."""
+    """Native Streamlit scroll to top - JS from an iframe is blocked on Cloud, so use st.scroll_to.
+    The anchor container (key=page_top_anchor) is rendered FIRST at the top of Home and Chat,
+    then this scrolls to it. JS is kept only as a best-effort fallback."""
+    # Anchor must exist before scroll_to is called - rendered by caller before _force_top,
+    # but also render it here so _force_top works even if caller forgot.
+    try:
+        st.container(key="page_top_anchor")
+    except Exception:
+        pass
+    # Native scroll - this is the one that actually works on Streamlit Cloud
+    try:
+        if hasattr(st, "scroll_to"):
+            st.scroll_to("page_top_anchor")
+    except Exception:
+        pass
+    # Best-effort JS fallback (kept, but not relied on)
     try:
         import streamlit.components.v1 as _comp
         _comp.html(f"""<script>
         // top:{nonce}
         function _top(){{
-          var d=null; try{{ d=window.parent.document; }}catch(e){{}}
-          if(d){{
-            ['[data-testid="stAppViewContainer"]','section[data-testid="stMain"]','[data-testid="stMain"]','[data-testid="stMainBlockContainer"]','main','body','html'].forEach(function(s){{
-              try{{ var el=d.querySelector(s); if(el) el.scrollTop=0; }}catch(e){{}}
-            }});
-            try{{ d.documentElement.scrollTop=0; d.body.scrollTop=0; }}catch(e){{}}
-          }}
+          try{{ window.parent.location.hash="page_top_anchor"; }}catch(e){{}}
           try{{ window.parent.scrollTo({{top:0,behavior:'instant'}}); }}catch(e){{}}
           try{{ window.scrollTo(0,0); }}catch(e){{}}
-          try{{ window.top.scrollTo(0,0); }}catch(e){{}}
+          var d=null; try{{ d=window.parent.document; }}catch(e){{}}
+          if(d){{
+            ['[data-testid="stAppViewContainer"]','section[data-testid="stMain"]','[data-testid="stMain"]','main','body','html'].forEach(function(s){{
+              try{{ var el=d.querySelector(s); if(el) el.scrollTop=0; }}catch(e){{}}
+            }});
+          }}
         }}
-        _top(); setTimeout(_top,50); setTimeout(_top,200); setTimeout(_top,500); setTimeout(_top,1000);
+        _top(); setTimeout(_top,50); setTimeout(_top,200); setTimeout(_top,500);
         </script>""", height=0, key=f"scroll_top_{nonce}")
     except Exception:
         pass
@@ -382,6 +395,11 @@ with st.sidebar:
 
 # --- HOME ---
 if st.session_state.page=="home":
+    # Top anchor FIRST - scroll_to needs this element to exist before it is called
+    try:
+        st.container(key="page_top_anchor")
+    except Exception:
+        pass
     _force_top(st.session_state.get("nav_nonce", 0))
     # TOP CHOICE - buttons sit at same level as title, on the right, no scrolling needed
     _ht, _hb1, _hb2 = st.columns([2, 1, 1])
@@ -418,7 +436,11 @@ if st.session_state.page=="home":
 
 # --- CHAT ---
 else:
-    # ANCHOR - every navigation bumps nav_nonce, helper re-fires with a fresh iframe
+    # ANCHOR - anchor element FIRST, then native scroll_to. Every nav bumps nav_nonce.
+    try:
+        st.container(key="page_top_anchor")
+    except Exception:
+        pass
     _force_top(st.session_state.get("nav_nonce", 0))
     name=st.session_state.character; ch=CHARACTERS[name]
     # HOME BUTTON - TOP: sidebar is hidden behind the ☰ menu on mobile, so Home must also live in the main chat view
