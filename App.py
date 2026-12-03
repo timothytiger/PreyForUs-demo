@@ -346,18 +346,13 @@ def _nav_to_character(name):
     # Real page navigation via hop: switch_page starts the new page at the TOP.
     # st.rerun() preserves scroll depth - that is what kept landing users at the bottom.
     # session_state survives switch_page, so visual_mode / chapter / histories survive.
+    # DO NOT wrap switch_page in try/except: it navigates by raising a special
+    # exception, and catching it cancels the switch (that is why the hop never fired).
     st.session_state._hop_target = ("chat", name)
-    try:
-        st.switch_page("pages/_hop.py")
-    except Exception:
-        # Fallback if switch_page is unavailable: old rerun path
-        st.session_state.character=name; st.session_state.page="chat"; st.rerun()
+    st.switch_page("pages/_hop.py")
 def _nav_to_home():
     st.session_state._hop_target = ("home", None)
-    try:
-        st.switch_page("pages/_hop.py")
-    except Exception:
-        st.session_state.page="home"; st.rerun()
+    st.switch_page("pages/_hop.py")
 
 # --- State ---
 if "page" not in st.session_state: st.session_state.page="home"
