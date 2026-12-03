@@ -169,6 +169,31 @@ def _img_b64(path):
     except Exception:
         return ""
 
+
+def _force_top(nonce):
+    """Scroll to top. Targets every container Streamlit actually scrolls, with retries.
+    key=nonce forces a fresh iframe on every navigation, so Lisa->Sebastian re-fires."""
+    try:
+        import streamlit.components.v1 as _comp
+        _comp.html(f"""<script>
+        // top:{nonce}
+        function _top(){{
+          var d=null; try{{ d=window.parent.document; }}catch(e){{}}
+          if(d){{
+            ['[data-testid="stAppViewContainer"]','section[data-testid="stMain"]','[data-testid="stMain"]','[data-testid="stMainBlockContainer"]','main','body','html'].forEach(function(s){{
+              try{{ var el=d.querySelector(s); if(el) el.scrollTop=0; }}catch(e){{}}
+            }});
+            try{{ d.documentElement.scrollTop=0; d.body.scrollTop=0; }}catch(e){{}}
+          }}
+          try{{ window.parent.scrollTo({{top:0,behavior:'instant'}}); }}catch(e){{}}
+          try{{ window.scrollTo(0,0); }}catch(e){{}}
+          try{{ window.top.scrollTo(0,0); }}catch(e){{}}
+        }}
+        _top(); setTimeout(_top,50); setTimeout(_top,200); setTimeout(_top,500); setTimeout(_top,1000);
+        </script>""", height=0, key=f"scroll_top_{nonce}")
+    except Exception:
+        pass
+
 def _anna_video_html(path="anna_pasture.mp4", max_width=360):
     """Constrained portrait video - stops 9:16 video filling the whole screen."""
     try:
@@ -182,11 +207,18 @@ def _anna_video_html(path="anna_pasture.mp4", max_width=360):
         return ""
 
 def _anna_video_slot_html(path="anna_pasture.mp4"):
-    """Anna video that fills the 280px left header slot exactly like a portrait - no duplicate face below."""
+    """Anna video in the 280px left slot. Click-to-play only, plays once, does not loop.
+    Poster is her still photo, so the slot looks like a portrait until tapped."""
     try:
         import base64 as _b64v
         _data = _b64v.b64encode(open(path,'rb').read()).decode()
-        return f"""<video autoplay muted loop playsinline controls style="display:block;width:100%;height:280px;object-fit:cover;border-radius:6px;background:#000" src="data:video/mp4;base64,{_data}"></video><div style="font-family:Arial;font-size:12px;color:#EDE8DD;opacity:.7;padding:4px 0 0">Watch Anna — “Pasture is about choice”</div>"""
+        _poster = ""
+        try:
+            _poster = _b64v.b64encode(open("anna.jpg",'rb').read()).decode()
+        except Exception:
+            pass
+        _poster_attr = f' poster="data:image/jpeg;base64,{_poster}"' if _poster else ""
+        return f"""<video controls preload="none"{_poster_attr} style="display:block;width:100%;height:280px;object-fit:cover;border-radius:6px;background:#000" src="data:video/mp4;base64,{_data}"></video><div style="font-family:Arial;font-size:12px;color:#EDE8DD;opacity:.7;padding:4px 0 0">▶ Tap to watch Anna — “Pasture is about choice” (plays once)</div>"""
     except Exception:
         return ""
 # Centralised: button centre = character chest centre. Anna nudged right, Lisa moved right to avoid overlap.
@@ -350,16 +382,7 @@ with st.sidebar:
 
 # --- HOME ---
 if st.session_state.page=="home":
-    try:
-        import streamlit.components.v1 as _comp_home
-        _nonce_home = st.session_state.get("nav_nonce", 0)
-        _comp_home.html(f"""<script>
-        // anchor:home:nonce:{_nonce_home}
-        function _topH(){{ try{{ window.parent.scrollTo({{top:0,behavior:'instant'}}); }}catch(e){{}} try{{ window.scrollTo(0,0); }}catch(e){{}} }}
-        _topH(); setTimeout(_topH, 50); setTimeout(_topH, 200); setTimeout(_topH, 500);
-        </script>""", height=0)
-    except Exception:
-        pass
+    _force_top(st.session_state.get("nav_nonce", 0))
     # TOP CHOICE - buttons sit at same level as title, on the right, no scrolling needed
     _ht, _hb1, _hb2 = st.columns([2, 1, 1])
     with _ht:
@@ -395,20 +418,8 @@ if st.session_state.page=="home":
 
 # --- CHAT ---
 else:
-    # ANCHOR AT TOP - Streamlit keeps scroll position from Home, so user landed mid-face. Force to top.
-    # The script content includes the character name, so it changes on every navigation and re-executes.
-    # It retries for ~1s because Streamlit renders the chat after the first paint.
-    try:
-        import streamlit.components.v1 as _comp
-        _name_for_anchor = st.session_state.character
-        _nonce_for_anchor = st.session_state.get("nav_nonce", 0)
-        _comp.html(f"""<script>
-        // anchor:{_name_for_anchor}:nonce:{_nonce_for_anchor}
-        function _top(){{ try{{ window.parent.scrollTo({{top:0,behavior:'instant'}}); }}catch(e){{}} try{{ window.scrollTo(0,0); }}catch(e){{}} try{{ document.documentElement.scrollTop=0; document.body.scrollTop=0; }}catch(e){{}} }}
-        _top(); setTimeout(_top, 50); setTimeout(_top, 200); setTimeout(_top, 500); setTimeout(_top, 1000);
-        </script>""", height=0)
-    except Exception:
-        pass
+    # ANCHOR - every navigation bumps nav_nonce, helper re-fires with a fresh iframe
+    _force_top(st.session_state.get("nav_nonce", 0))
     name=st.session_state.character; ch=CHARACTERS[name]
     # HOME BUTTON - TOP: sidebar is hidden behind the ☰ menu on mobile, so Home must also live in the main chat view
     if st.button("←  🏠  Home — all characters", key="home_top_chat", use_container_width=True):
@@ -527,7 +538,7 @@ else:
     for i,n in enumerate(CHARACTERS):
         with sw_cols[i]:
             if st.button(n, key=f"sw_{n}", use_container_width=True, type="primary" if n==name else "secondary"):
-                st.session_state.character=n; st.rerun()
+                st.session_state.character=n; st.session_state.page="chat"; st.session_state.nav_nonce+=1; st.rerun()
     st.markdown("")
     if st.button("←  🏠  Home — all characters", key="home_bottom_chat", use_container_width=True):
         st.session_state.page="home"; st.session_state.nav_nonce+=1; st.rerun()
